@@ -1,0 +1,1989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>llama.cpp Harness</title>
+<style>
+  :root{--bg:#f6f8fa;--card:#ffffff;--sub:#f0f3f6;--bd:#d0d7de;--fg:#1f2328;--muted:#59636e;--acc:#0969da;--ok:#1a7f37;--okbg:#dafbe1;--bad:#cf222e;--badbg:#ffebe9}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);height:100vh;overflow:hidden}
+  .app-shell{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;height:100vh;width:100%}
+
+  .sidebar{background:var(--card);border-right:1px solid var(--bd);overflow-y:auto;overflow-x:hidden;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .sidebar-right{border-right:none;border-left:1px solid var(--bd)}
+  .side-card{background:#fafbfc;border:1px solid var(--bd);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;font-size:12px}
+  .side-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+  .side-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .brand-row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+  .brand-row strong{font-size:15px}
+  .field-lbl{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+  .row{display:flex;gap:6px;align-items:center;min-width:0}
+  .row>*{min-width:0}
+  .grow{flex:1;min-width:0}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+  .tplbar{display:none;background:#f5f9ff;border-color:#b6d4fe}
+  .tplbar.open{display:flex}
+  .optbar{display:none;background:#fffdf7;border-color:#e3c878}
+  .optbar.open{display:flex}
+  .capbar{font-size:12px;color:var(--muted);background:var(--sub);gap:8px}
+  .capbar>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+
+  .statusbar{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;font-size:12px}
+  .statusbar.working{background:#ddf4ff;color:#0550ae;border-color:#54aeff;font-weight:600}
+  .statusbar.waiting{background:#fff8c5;color:#7d4e00;border-color:#d4a72c;font-weight:600}
+  .statusbar.err{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:600}
+  #statusText{word-break:break-word;line-height:1.4}
+
+  .center-col{display:flex;flex-direction:column;min-width:0;min-height:0;height:100vh;background:var(--bg);position:relative}
+  .drop-overlay{display:none;position:absolute;inset:12px;z-index:30;border:2px dashed var(--acc);border-radius:12px;background:rgba(238,246,255,.92);color:#0550ae;font-size:16px;font-weight:700;align-items:center;justify-content:center;pointer-events:none}
+  .drop-overlay.active{display:flex}
+
+  input,select,textarea{background:#fff;color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;font:inherit;width:100%}
+  input[type=checkbox]{width:auto;margin:0}
+  input[type=range]{padding:0;accent-color:var(--acc);width:100%;flex:1;min-width:70px;cursor:pointer;border:none}
+  .pill{font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--bd);border-radius:99px;padding:2px 8px;display:inline-flex;align-items:center}
+  .pill.on{color:var(--ok);background:var(--okbg);border-color:#82e09a}.pill.off{color:var(--bad);background:var(--badbg);border-color:#ffaba8}
+  .pill.live{color:#0550ae;background:#ddf4ff;border-color:#54aeff;font-weight:600}
+
+  main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:1040px;width:100%;margin:0 auto}
+  .msg{padding:10px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);box-shadow:0 1px 2px rgba(31,35,40,.04)}
+  .msg.user{border-color:#54aeff;background:#eef6ff}.msg.tool{background:#f8fafc;font-size:13px}.msg.trimmed{opacity:.55;border-style:dashed}
+  .msg.err{border-color:var(--bad);background:var(--badbg);color:#82071e;white-space:pre-wrap}
+  .msg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:var(--muted);gap:8px}
+  .msg-body{white-space:pre-wrap;word-break:break-word}
+  .msg-images{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+  .msg-img-thumb{max-width:160px;max-height:120px;border-radius:6px;border:1px solid var(--bd);object-fit:contain;background:#fff;cursor:pointer;display:block}
+  .msg-img-thumb:hover{border-color:var(--acc)}
+
+  details.thought-box{font-size:12px;color:var(--muted);background:var(--sub);border-left:3px solid var(--bd);padding:6px 10px;margin-bottom:8px;border-radius:0 6px 6px 0}
+  details.thought-box summary{cursor:pointer;user-select:none;font-weight:600;list-style-position:inside}
+  details.thought-box .thought-content{margin-top:6px;white-space:pre-wrap;word-break:break-word}
+  details.rerolls-panel{padding:6px 12px;border-radius:8px;border:1px solid #d4a72c;background:#fffdf7;font-size:12px}
+  details.rerolls-panel[open]{padding:8px 12px}
+  details.rerolls-panel>summary{cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  details.rerolls-panel>summary::-webkit-details-marker{display:none}
+  details.rerolls-panel>summary::before{content:"▶";font-size:10px;color:var(--muted);transition:transform .12s ease;flex:0 0 auto}
+  details.rerolls-panel[open]>summary::before{transform:rotate(90deg)}
+  .rerolls-summary-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+  .rerolls-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .reroll-item{padding:8px 10px;border-radius:6px;border:1px solid var(--bd);background:#fff;display:flex;flex-direction:column;gap:6px}
+  .reroll-fields{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:8px;align-items:start}
+  @media (max-width:640px){.reroll-fields{grid-template-columns:1fr}}
+  details.reroll-text-box summary{cursor:pointer;user-select:none;color:var(--muted);font-weight:500}
+  details.reroll-text-box pre{max-height:180px;margin-top:4px}
+  .feedback-box{margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd);font-size:12px;display:flex;flex-direction:column;gap:6px}
+  .feedback-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+  .msg-btns{display:flex;gap:6px}.tiny{padding:2px 8px;font-size:11px}
+  pre{margin:8px 0 0;padding:8px;background:#f3f4f6;color:#1f2328;border:1px solid var(--bd);border-radius:6px;overflow-x:auto;font:12px/1.45 Consolas,monospace;max-height:260px;white-space:pre-wrap;word-break:break-word}
+  .diff-add{background:var(--okbg);color:#116329}.diff-del{background:var(--badbg);color:#82071e}
+  .warn-box{margin-top:6px;padding:6px 10px;border-radius:6px;background:var(--badbg);border:1px solid var(--bad);color:#82071e;font-weight:600;font-size:12px}
+  .ask-box{margin-top:6px;padding:10px 12px;border-radius:6px;background:#eef6ff;border:1px solid #54aeff;color:var(--fg);white-space:pre-wrap;word-break:break-word}
+  .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  button{cursor:pointer;border:1px solid var(--bd);background:#f6f8fa;color:var(--fg);border-radius:6px;padding:6px 11px;font-size:12px;font-weight:500;white-space:nowrap}
+  button:hover:not(:disabled){background:#eaeef2}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.primary:hover:not(:disabled){background:#0550ae}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff}button.ok:hover:not(:disabled){background:#116329}
+  button.bad{background:var(--bad);border-color:var(--bad);color:#fff}button.bad:hover:not(:disabled){background:#a40e26}
+  button.panic{background:#b91c1c;border-color:#7f1d1d;color:#fff;font-weight:800;padding:9px 16px;font-size:13px;letter-spacing:.5px}
+  button.panic:hover:not(:disabled){background:#991b1b}button:disabled{opacity:.45;cursor:not-allowed}
+
+  footer{padding:10px 14px;background:var(--card);border-top:1px solid var(--bd)}
+  .staged-images{display:none;flex-wrap:wrap;gap:8px;max-width:1040px;margin:0 auto 8px}
+  .staged-images.has-items{display:flex}
+  .staged-item{position:relative;border:1px solid var(--bd);border-radius:6px;background:var(--sub);padding:3px;display:flex;align-items:center;gap:6px}
+  .staged-item img{width:48px;height:48px;object-fit:cover;border-radius:4px;cursor:pointer;display:block}
+  .staged-remove{position:absolute;top:-6px;right:-6px;width:18px;height:18px;padding:0;border-radius:50%;background:var(--fg);color:#fff;border:1px solid #fff;font-size:11px;line-height:1;display:flex;align-items:center;justify-content:center}
+  .staged-remove:hover:not(:disabled){background:var(--bad)}
+
+  .composer{max-width:1040px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+  .img-attach-btn{position:relative;width:44px;height:54px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--muted);border-radius:8px;background:#fafbfc}
+  .img-attach-btn:hover:not(:disabled){color:var(--acc);border-color:var(--acc);background:#eef6ff}
+  .img-attach-btn.has-imgs{color:var(--acc);border-color:var(--acc);background:#eef6ff}
+  .img-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--acc);color:#fff;font-size:10px;font-weight:700;display:none;align-items:center;justify-content:center}
+  .img-attach-btn.has-imgs .img-badge{display:flex}
+  .composer textarea{flex:1;min-height:54px;max-height:180px;resize:vertical}
+  .composer-right{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+  .composer-btns{display:flex;gap:8px;align-items:center}
+  .auto-chk{font-size:12px;color:var(--fg);display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+  .yolo-chk{padding:2px 7px;border-radius:6px;border:1px solid transparent}
+  .yolo-chk.armed{background:var(--badbg);border-color:#ffaba8;color:#82071e;font-weight:700}
+
+  dialog{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;width:min(820px,94vw);max-height:88vh;padding:16px;box-shadow:0 8px 24px rgba(31,35,40,.15)}
+  dialog::backdrop{background:rgba(31,35,40,.4)}
+  .grid{display:grid;gap:10px}.grid-timeouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+  .tools-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--sub);color:var(--fg)}
+  label.blk{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+
+  .drawer-backdrop,.mobile-fab{display:none}
+  @media (max-width:1100px){
+    .app-shell{grid-template-columns:1fr}
+    .sidebar{position:fixed;top:0;bottom:0;width:min(320px,88vw);z-index:20;box-shadow:0 8px 24px rgba(31,35,40,.22);transform:translateX(-105%);transition:transform .18s ease}
+    .sidebar-right{right:0;left:auto;transform:translateX(105%)}
+    .sidebar-left.drawer-open,.sidebar-right.drawer-open{transform:translateX(0)}
+    .drawer-backdrop.open{display:block;position:fixed;inset:0;background:rgba(31,35,40,.35);z-index:19}
+    .mobile-fab{display:inline-flex;position:fixed;top:8px;z-index:18;opacity:.88}
+    .mobile-fab.left{left:8px}.mobile-fab.right{right:8px}
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- LEFT SIDEBAR: Workspace, Server/Model, Jinja Template, Tool Execution -->
+  <aside class="sidebar sidebar-left" id="sidebarLeft">
+    <div class="side-card">
+      <div class="brand-row">
+        <strong>llama.cpp Harness</strong>
+        <div class="row">
+          <button id="saveQuickBtn" class="primary tiny">Save</button>
+          <button id="resetBtn" class="tiny">New Chat</button>
+        </div>
+      </div>
+      <label class="field-lbl">Workspace Folder
+        <input id="workspace" title="Project Workspace Folder (local or remote VM path)">
+      </label>
+    </div>
+
+    <div class="side-card">
+      <div class="side-head">
+        <span class="side-title">Server &amp; Model</span>
+        <button id="refreshModelsBtn" class="tiny" title="Connect & fetch models from this server">↻ Models</button>
+      </div>
+      <label class="field-lbl">API Endpoint
+        <select id="apiMode" title="Choose llama-server endpoint: native Text Completion (/completion) with client-side Jinja, or OpenAI Chat (/v1/chat/completions)">
+          <option value="completion">Text Completion (/completion)</option>
+          <option value="chat">OpenAI Chat (/v1/chat/completions)</option>
+        </select>
+      </label>
+      <label class="field-lbl">Server URL
+        <input id="serverUrl" placeholder="http://127.0.0.1:8080">
+      </label>
+      <label class="field-lbl">Model
+        <select id="model"></select>
+      </label>
+      <div class="row">
+        <select id="reasoning" class="grow" title="Optional reasoning_effort (OpenAI Chat mode only)">
+          <option value="default">Reason: default</option>
+          <option value="low">Reason: low</option>
+          <option value="medium">Reason: medium</option>
+          <option value="high">Reason: high</option>
+        </select>
+        <input id="apiKey" type="password" placeholder="Optional API key" class="grow">
+      </div>
+    </div>
+
+    <div class="side-card tplbar" id="tplBar">
+      <div class="side-head">
+        <span class="side-title">Jinja Template (.jinja)</span>
+        <span id="tplStatusPill" class="pill off">No template</span>
+      </div>
+      <div class="row">
+        <input id="jinjaPath" class="grow" placeholder="Path to .jinja file on disk">
+        <input id="jinjaFileInput" type="file" accept=".jinja,.j2,.txt,.tmpl" style="display:none">
+        <button id="browseJinjaBtn" class="tiny" type="button">Browse...</button>
+      </div>
+      <div class="btn-grid">
+        <button id="fetchPropsBtn" class="tiny" type="button">Fetch /props</button>
+        <button id="editJinjaBtn" class="tiny primary" type="button">Edit / Preview</button>
+      </div>
+      <div class="grid-2">
+        <label class="field-lbl">BOS Token<input id="bosToken" placeholder="(none)"></label>
+        <label class="field-lbl">EOS Token<input id="eosToken" placeholder="(none)"></label>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <div class="side-head">
+        <span class="side-title">Tool Execution</span>
+        <button id="testRecvBtn" class="tiny">Test Receiver</button>
+      </div>
+      <label class="field-lbl">Exec Mode
+        <select id="execMode"><option value="local">Local (Host)</option><option value="remote">Remote Receiver</option></select>
+      </label>
+      <label class="field-lbl">Receiver (address:port)
+        <input id="receiverUrl" placeholder="127.0.0.1:9090">
+      </label>
+      <label class="field-lbl">Key Path
+        <input id="keyPath" placeholder="key.bin">
+      </label>
+      <label class="auto-chk"><input type="checkbox" id="allowPlainFallback"> Plain fallback</label>
+    </div>
+  </aside>
+
+  <!-- CENTER COLUMN: Full-height Chat + Bottom Composer -->
+  <section class="center-col" id="centerCol">
+    <div class="drop-overlay" id="dropOverlay">Drop image(s) here to attach</div>
+    <button id="mobLeftBtn" class="tiny mobile-fab left" type="button">☰ Config</button>
+    <button id="mobRightBtn" class="tiny mobile-fab right" type="button">Status ☰</button>
+    <main id="chat"></main>
+    <footer>
+      <div id="stagedImages" class="staged-images"></div>
+      <div class="composer">
+        <input id="imageInput" type="file" accept="image/*" multiple style="display:none">
+        <button id="attachImgBtn" type="button" class="img-attach-btn" title="Upload image(s) — click, drag &amp; drop, or paste">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span class="img-badge" id="imgBadge">0</span>
+        </button>
+        <textarea id="prompt" placeholder="Ask your local llama.cpp model... (Enter = send, Shift+Enter = newline, drag &amp; drop images)"></textarea>
+        <div class="composer-right">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label class="auto-chk"><input type="checkbox" id="autoContinue"> Auto-continue</label>
+            <label class="auto-chk yolo-chk" id="yoloLabel"><input type="checkbox" id="yoloMode"> YOLO</label>
+          </div>
+          <div class="composer-btns">
+            <button id="sendBtn" class="primary">Send</button>
+            <button id="stopBtn" class="bad" disabled>Stop</button>
+            <button id="panicBtn" class="panic">PANIC!</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- RIGHT SIDEBAR: Status/Jobs, Controls, Options JSON, Context Window, Capabilities -->
+  <aside class="sidebar sidebar-right" id="sidebarRight">
+    <div class="statusbar" id="statusbar">
+      <div class="side-head">
+        <span class="side-title">Status &amp; Jobs</span>
+        <span class="pill on" id="jobsPill">Jobs: 0 alive</span>
+      </div>
+      <span id="statusText">Status: Ready.</span>
+      <div class="row" style="flex-wrap:wrap">
+        <button id="killCmdBtn" class="tiny bad" disabled>Kill Command</button>
+        <button id="checkJobsBtn" class="tiny">Check Jobs</button>
+        <button id="diagBtn" class="tiny">Test Server</button>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <div class="side-title">Controls &amp; Inspector</div>
+      <div class="btn-grid">
+        <button id="settingsBtn">Settings &amp; Prompt</button>
+        <button id="ctxBtn">Context &amp; Tools</button>
+      </div>
+      <button id="optToggleBtn">Options (JSON)</button>
+    </div>
+
+    <div class="side-card optbar" id="optBar">
+      <div class="side-head">
+        <span class="side-title">Options (JSON)</span>
+        <button id="saveOptBtn" class="tiny ok" type="button">Save Options</button>
+      </div>
+      <span style="color:var(--muted);font-size:11px">Arbitrary fields merged into the request body (e.g. <code>n_predict</code>, <code>temperature</code>, <code>top_p</code>, <code>min_p</code>, <code>samplers</code>).</span>
+      <div class="row" style="flex-wrap:wrap">
+        <button id="loadTemplateBtn" class="tiny" type="button">Insert Sampler Template</button>
+        <button id="clearOptBtn" class="tiny" type="button">Clear to {}</button>
+      </div>
+      <textarea id="extraOptions" rows="8" style="width:100%;font:12px/1.45 Consolas,monospace;resize:vertical" placeholder='{"temperature": 0.7, "top_p": 0.95}'></textarea>
+    </div>
+
+    <div class="side-card">
+      <div class="side-title">Context Window</div>
+      <select id="ctxMode" style="font-size:12px">
+        <option value="all">Unlimited (all messages)</option><option value="messages">Last N messages</option><option value="tokens">Max N tokens</option>
+      </select>
+      <div class="row">
+        <input id="ctxSlider" type="range" min="1" max="100" value="12">
+        <input id="ctxNumber" type="number" min="1" step="1" placeholder="All" style="width:76px;font-size:12px">
+        <span id="ctxUnit" style="color:var(--muted);font-size:11px;white-space:nowrap"></span>
+      </div>
+      <span id="ctxSendSummary" class="pill">Sending 0 / 0 msgs (~0 tok)</span>
+    </div>
+
+    <div class="side-card capbar" id="capbar"></div>
+  </aside>
+</div>
+
+<dialog id="imgModalDlg" style="width:auto;max-width:92vw;max-height:92vh;padding:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px">
+    <strong id="imgModalTitle" style="font-size:13px">Image Preview</strong>
+    <button type="button" class="tiny" onclick="document.getElementById('imgModalDlg').close()">Close</button>
+  </div>
+  <img id="imgModalImg" src="" alt="" style="max-width:86vw;max-height:78vh;display:block;border-radius:6px">
+</dialog>
+
+<dialog id="jinjaDlg">
+  <h3 style="margin-top:0">Client-Side Jinja Template &amp; Prompt Preview</h3>
+  <div class="grid">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px">
+      <button id="dlgBrowseBtn" class="tiny" type="button">Load .jinja file...</button>
+      <button id="dlgFetchPropsBtn" class="tiny" type="button">Fetch from /props</button>
+      <span style="color:var(--muted)" id="dlgTplInfo"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+      <label class="blk">File path on disk (optional)<input id="dlgJinjaPath" placeholder="e.g. templates/model.jinja"></label>
+      <label class="blk">BOS token<input id="dlgBosToken" placeholder="(empty)"></label>
+      <label class="blk">EOS token (also added to stop)<input id="dlgEosToken" placeholder="(empty)"></label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="blk">Template kwargs (JSON)<textarea id="dlgTplKwargs" rows="3" style="font:12px/1.4 Consolas,monospace"></textarea></label>
+      <label class="blk">Extra stop strings (one per line or JSON array)<textarea id="dlgStopStrings" rows="3" style="font:12px/1.4 Consolas,monospace" placeholder="<|im_end|>"></textarea></label>
+    </div>
+    <label class="blk">Inline / Loaded Jinja Template (used when File path is blank)
+      <textarea id="dlgJinjaInline" rows="10" style="font:12px/1.4 Consolas,monospace" placeholder="Paste or load a .jinja template..."></textarea>
+    </label>
+    <div class="actions" style="justify-content:space-between">
+      <button id="dlgPreviewBtn" class="primary" type="button">Preview Rendered Prompt</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" onclick="document.getElementById('jinjaDlg').close()">Close</button>
+        <button id="dlgSaveBtn" class="ok" type="button">Save Template Settings</button>
+      </div>
+    </div>
+    <div id="dlgPreviewWrap" style="display:none">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px" id="dlgPreviewMeta"></div>
+      <pre id="dlgPreviewOut" style="max-height:240px"></pre>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settingsDlg">
+  <h3 style="margin-top:0">Settings, Timeouts, Permissions &amp; System Prompt</h3>
+  <div class="grid">
+    <label class="blk">System Prompt<textarea id="sysPrompt" rows="4"></textarea></label>
+    <label class="blk">Protected File/Folder Patterns (space, comma, or newline separated)<input id="protectedPats"></label>
+    <div class="grid-timeouts">
+      <label class="blk">Max chars per read_file<input id="maxReadChars" type="number" min="1000" step="1000"></label>
+      <label class="blk">Max chars per command output (0=unlimited)<input id="maxCmdChars" type="number" min="0" step="1000"></label>
+      <label class="blk">Command timeout (sec, 0=unlimited)<input id="cmdTimeout" type="number" min="0" step="1"></label>
+      <label class="blk">TCP connect timeout (sec, 0=OS)<input id="connTimeout" type="number" min="0" step="1"></label>
+      <label class="blk">TLS handshake timeout (sec, 0=none)<input id="tlsTimeout" type="number" min="0" step="1"></label>
+      <label class="blk">Connect watchdog (sec, 0=off)<input id="wdTimeout" type="number" min="0" step="1"></label>
+      <label class="blk">Stream read timeout (sec, 0=unlimited)<input id="readTimeout" type="number" min="0" step="1"></label>
+      <label class="blk">YOLO max auto-steps (0=unlimited)<input id="yoloMaxSteps" type="number" min="0" step="1"></label>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="testProtBtn" class="tiny" type="button">Test Protected Patterns on Workspace</button>
+      <span id="testProtOut" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <div class="blk">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span>Enabled Tools (sent to model &amp; allowed to execute)</span>
+        <span style="display:flex;gap:6px">
+          <button id="toolsAllBtn" class="tiny" type="button">Enable All</button>
+          <button id="toolsReadBtn" class="tiny" type="button">Read-Only</button>
+          <button id="toolsNoneBtn" class="tiny" type="button">Disable All</button>
+        </span>
+      </div>
+      <div id="toolsToggleList" class="tools-grid"></div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">
+      <label><input type="checkbox" id="autoRead"> Auto-run read-only tools (list/read/search)</label>
+      <label><input type="checkbox" id="backupWrite"> Backup existing files before overwrite (<code>.hydrogen_backups</code>)</label>
+      <label style="color:#82071e;font-weight:600"><input type="checkbox" id="yoloModeSetting"> YOLO mode (auto-approve writes &amp; commands without asking)</label>
+      <label><input type="checkbox" id="saveKey"> Save API key to <code>llama_settings.json</code></label>
+    </div>
+    <div class="actions" style="justify-content:flex-end">
+      <button onclick="document.getElementById('settingsDlg').close()">Cancel</button>
+      <button id="saveAllBtn" class="ok">Save to llama_settings.json</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="ctxDlg">
+  <h3 style="margin-top:0">Context &amp; Tools Inspector</h3>
+  <div id="ctxBody" style="overflow-y:auto;max-height:68vh;font-size:13px"></div>
+  <div class="actions" style="justify-content:flex-end"><button onclick="document.getElementById('ctxDlg').close()">Close</button></div>
+</dialog>
+
+<datalist id="knownToolNames"></datalist>
+
+<script>
+const TOKEN = "__SESSION_TOKEN__";
+const $ = id => document.getElementById(id);
+const chat = $("chat"), promptEl = $("prompt"), sendBtn = $("sendBtn"), stopBtn = $("stopBtn"),
+  killCmdBtn = $("killCmdBtn"), panicBtn = $("panicBtn"), statusBar = $("statusbar"), statusText = $("statusText"),
+  jobsPill = $("jobsPill"), workspaceEl = $("workspace"), apiModeEl = $("apiMode"), serverUrlEl = $("serverUrl"),
+  modelEl = $("model"), reasoningEl = $("reasoning"), tplBarEl = $("tplBar"), jinjaPathEl = $("jinjaPath"),
+  jinjaFileInputEl = $("jinjaFileInput"), bosTokenEl = $("bosToken"), eosTokenEl = $("eosToken"),
+  tplStatusPillEl = $("tplStatusPill"), execModeEl = $("execMode"), receiverUrlEl = $("receiverUrl"),
+  keyPathEl = $("keyPath"), allowPlainEl = $("allowPlainFallback"), extraOptEl = $("extraOptions"),
+  optBarEl = $("optBar"), ctxModeEl = $("ctxMode"), ctxSliderEl = $("ctxSlider"), ctxNumberEl = $("ctxNumber"),
+  ctxUnitEl = $("ctxUnit"), ctxSendSummaryEl = $("ctxSendSummary"), autoContEl = $("autoContinue"),
+  yoloModeEl = $("yoloMode"), yoloLabelEl = $("yoloLabel"),
+  sidebarLeftEl = $("sidebarLeft"), sidebarRightEl = $("sidebarRight"), drawerBackdropEl = $("drawerBackdrop"),
+  centerColEl = $("centerCol"), dropOverlayEl = $("dropOverlay"), imageInputEl = $("imageInput"),
+  attachImgBtnEl = $("attachImgBtn"), imgBadgeEl = $("imgBadge"), stagedImagesEl = $("stagedImages");
+let APP = null, busy = false, killed = false, opId = 0, abortCtrl = null, rerollsPanelOpen = false, stagedImages = [], dragDepth = 0;
+
+function closeDrawers() {
+  sidebarLeftEl.classList.remove("drawer-open");
+  sidebarRightEl.classList.remove("drawer-open");
+  drawerBackdropEl.classList.remove("open");
+}
+$("mobLeftBtn").onclick = () => { closeDrawers(); sidebarLeftEl.classList.add("drawer-open"); drawerBackdropEl.classList.add("open"); };
+$("mobRightBtn").onclick = () => { closeDrawers(); sidebarRightEl.classList.add("drawer-open"); drawerBackdropEl.classList.add("open"); };
+drawerBackdropEl.onclick = closeDrawers;
+
+const SAMPLER_TEMPLATE = `{
+  "n_predict": 2048,
+  "temperature": 1,
+  "top_k": 0,
+  "top_p": 1,
+  "min_p": 0,
+  "dry_multiplier": 0,
+  "dry_base": 0,
+  "dry_allowed_length": 1,
+  "dry_penalty_last_n": -1,
+  "dry_sequence_breakers": ["\\n", ":", "\\"", "*"],
+  "xtc_probability": 0,
+  "xtc_threshold": 0.1,
+  "repeat_penalty": 1,
+  "repeat_last_n": 0,
+  "presence_penalty": 0,
+  "frequency_penalty": 0,
+  "stop": [],
+  "ignore_eos": false,
+  "samplers": ["dry", "top_k", "top_p", "min_p", "xtc", "temperature"]
+}`;
+
+const esc = s => { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; };
+const fmtText = s => esc(s).replace(/```([\s\S]*?)```/g, (_, c) => "<pre>" + c.trim() + "</pre>");
+const fmtDiff = s => s.split("\n").map(l => l.startsWith("+") && !l.startsWith("+++") ? '<span class="diff-add">' + esc(l) + '</span>' : l.startsWith("-") && !l.startsWith("---") ? '<span class="diff-del">' + esc(l) + '</span>' : esc(l)).join("\n");
+const parsePatterns = s => (s || "").split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const setStatus = (text, cls="") => { statusBar.className = "statusbar " + cls; statusText.textContent = text; };
+
+function openImageModal(name, dataUrl) {
+  $("imgModalTitle").textContent = name || "Image Preview";
+  $("imgModalImg").src = dataUrl;
+  $("imgModalDlg").showModal();
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const rawUrl = String(fr.result || "");
+      const mime = (file.type || "").toLowerCase();
+      if (mime === "image/png" || mime === "image/jpeg" || mime === "image/gif") {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth || img.width || 1;
+          canvas.height = img.naturalHeight || img.height || 1;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          resolve(canvas.toDataURL("image/png"));
+        } catch (_) {
+          resolve(rawUrl);
+        }
+      };
+      img.onerror = () => resolve(rawUrl);
+      img.src = rawUrl;
+    };
+    fr.onerror = () => reject(fr.error || new Error("Failed to read image"));
+    fr.readAsDataURL(file);
+  });
+}
+
+function renderStagedImages() {
+  stagedImagesEl.innerHTML = "";
+  stagedImagesEl.classList.toggle("has-items", stagedImages.length > 0);
+  attachImgBtnEl.classList.toggle("has-imgs", stagedImages.length > 0);
+  imgBadgeEl.textContent = String(stagedImages.length);
+  stagedImages.forEach((im, idx) => {
+    const item = document.createElement("div");
+    item.className = "staged-item";
+    item.title = im.name;
+    const img = document.createElement("img");
+    img.src = im.data_url;
+    img.alt = im.name;
+    img.onclick = () => openImageModal(im.name, im.data_url);
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "staged-remove";
+    rm.textContent = "×";
+    rm.title = "Remove image";
+    rm.onclick = () => {
+      stagedImages.splice(idx, 1);
+      renderStagedImages();
+      updateSendLabel();
+    };
+    item.append(img, rm);
+    stagedImagesEl.appendChild(item);
+  });
+}
+
+async function addImageFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f => f && (
+    (f.type && f.type.startsWith("image/")) ||
+    /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(f.name || "")
+  ));
+  if (!files.length) return 0;
+  let added = 0;
+  for (const f of files) {
+    try {
+      const dataUrl = await readFileAsDataUrl(f);
+      if (dataUrl.startsWith("data:image/")) {
+        stagedImages.push({ name: f.name || "image.png", data_url: dataUrl });
+        added++;
+      }
+    } catch (e) {
+      showErr(`Could not load image "${f.name}": ${e.message}`);
+    }
+  }
+  if (added) {
+    renderStagedImages();
+    updateSendLabel();
+    setStatus(`Attached ${added} image(s).`, "");
+  }
+  return added;
+}
+
+attachImgBtnEl.onclick = () => {
+  if (killed) return;
+  imageInputEl.value = "";
+  imageInputEl.click();
+};
+imageInputEl.onchange = () => {
+  addImageFiles(imageInputEl.files);
+  promptEl.focus();
+};
+
+const hasFileDrag = e => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes("Files");
+window.addEventListener("dragover", e => { if (hasFileDrag(e)) e.preventDefault(); });
+window.addEventListener("drop", e => { if (hasFileDrag(e)) e.preventDefault(); });
+
+centerColEl.addEventListener("dragenter", e => {
+  if (!hasFileDrag(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  dropOverlayEl.classList.add("active");
+});
+centerColEl.addEventListener("dragover", e => {
+  if (!hasFileDrag(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+centerColEl.addEventListener("dragleave", e => {
+  if (!hasFileDrag(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlayEl.classList.remove("active");
+});
+centerColEl.addEventListener("drop", async e => {
+  if (!hasFileDrag(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dropOverlayEl.classList.remove("active");
+  const files = (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)
+    ? e.dataTransfer.files
+    : Array.from((e.dataTransfer && e.dataTransfer.items) || []).map(it => it.getAsFile && it.getAsFile()).filter(Boolean);
+  const added = await addImageFiles(files);
+  if (!added) setStatus("Dropped file(s) were not recognized as images.", "waiting");
+  promptEl.focus();
+});
+
+promptEl.addEventListener("paste", e => {
+  const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
+  const imgFiles = items.filter(it => it.kind === "file" && it.type && it.type.startsWith("image/")).map(it => it.getAsFile()).filter(Boolean);
+  if (imgFiles.length) {
+    e.preventDefault();
+    addImageFiles(imgFiles);
+  }
+});
+
+function renderJobsPill(jobs) {
+  const list = jobs || [];
+  killCmdBtn.disabled = killed || !list.some(j => j.has_proc);
+  if (!list.length) { jobsPill.className = "pill on"; jobsPill.textContent = "Jobs: 0 alive"; }
+  else { jobsPill.className = "pill live"; jobsPill.textContent = `Jobs: ${list.length} alive (#${list[0].id} · ${list[0].elapsed_s}s · ${list[0].bytes} B)`; }
+}
+
+function renderModelOptions(models, selectedId) {
+  modelEl.innerHTML = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = ""; defOpt.textContent = "(server default / loaded)";
+  modelEl.appendChild(defOpt);
+  let found = !selectedId;
+  for (const m of (models || [])) {
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    opt.textContent = m.id + (m.status ? ` [${m.status}]` : "") + (m.n_ctx ? ` (${Math.round(m.n_ctx / 1024)}k ctx)` : "");
+    if (m.id === selectedId) found = true;
+    modelEl.appendChild(opt);
+  }
+  if (selectedId && !found) {
+    const opt = document.createElement("option");
+    opt.value = selectedId; opt.textContent = selectedId + " (saved)";
+    modelEl.appendChild(opt);
+  }
+  modelEl.value = selectedId || "";
+}
+
+function syncCtxControls(cfg) {
+  const mode = cfg.context_mode || "all";
+  ctxModeEl.value = mode;
+  autoContEl.checked = !!cfg.auto_continue;
+  if (mode === "all") {
+    ctxSliderEl.disabled = true; ctxNumberEl.disabled = true;
+    ctxNumberEl.value = ""; ctxNumberEl.placeholder = "All"; ctxUnitEl.textContent = "";
+  } else if (mode === "messages") {
+    const v = Math.max(1, Number(cfg.context_max_msgs) || 12);
+    ctxSliderEl.disabled = false; ctxSliderEl.min = 1; ctxSliderEl.max = 100; ctxSliderEl.step = 1; ctxSliderEl.value = Math.min(100, v);
+    ctxNumberEl.disabled = false; ctxNumberEl.step = 1; ctxNumberEl.value = v; ctxUnitEl.textContent = "msgs";
+  } else {
+    const v = Math.max(1, Number(cfg.context_max_tokens) || 16000);
+    ctxSliderEl.disabled = false; ctxSliderEl.min = 1000; ctxSliderEl.max = 200000; ctxSliderEl.step = 1000; ctxSliderEl.value = Math.min(200000, v);
+    ctxNumberEl.disabled = false; ctxNumberEl.step = 100; ctxNumberEl.value = v; ctxUnitEl.textContent = "tokens";
+  }
+}
+
+function updateSendLabel() {
+  const txt = promptEl.value.trim(), hasImgs = stagedImages.length > 0, hist = (APP && APP.history) || [], last = hist[hist.length - 1];
+  sendBtn.textContent = (!txt && !hasImgs && last && !(APP.pending && APP.pending.length)) ? "Generate" : "Send";
+}
+
+function setBusy(v) {
+  busy = v;
+  sendBtn.disabled = killed || v;
+  stopBtn.disabled = killed || !v;
+  updateSendLabel();
+}
+
+async function api(path, body, method="POST", signal=null) {
+  const opts = {method, headers: {"X-Session-Token": TOKEN}};
+  if (signal) opts.signal = signal;
+  if (method !== "GET") { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body || {}); }
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function showErr(msg) {
+  setStatus("Error: " + msg, "err");
+  const el = document.createElement("div"); el.className = "msg err"; el.textContent = msg;
+  chat.appendChild(el); chat.scrollTop = chat.scrollHeight;
+}
+
+function updateSummaryFromState(s) {
+  APP = s;
+  const cs = s.context_stats;
+  ctxSendSummaryEl.textContent = `Sending ${cs.sent_messages} / ${cs.total_messages} msgs (~${cs.approx_tokens} / ${cs.total_approx_tokens} tok · reasoning excluded)`;
+}
+
+function renderMessageImages(container, images) {
+  if (!images || !images.length) return;
+  const row = document.createElement("div");
+  row.className = "msg-images";
+  for (const im of images) {
+    const img = document.createElement("img");
+    img.className = "msg-img-thumb";
+    img.src = im.data_url;
+    img.alt = im.name || "image";
+    img.title = (im.name || "image") + " (click to enlarge)";
+    img.onclick = () => openImageModal(im.name, im.data_url);
+    row.appendChild(img);
+  }
+  container.appendChild(row);
+}
+
+function renderRerollsPanel(s) {
+  const rerolls = s.rerolls || [];
+  if (!rerolls.length) { rerollsPanelOpen = false; return null; }
+  const enabledCount = rerolls.filter(r => r.enabled).length;
+  const panel = document.createElement("details");
+  panel.className = "rerolls-panel";
+  panel.open = rerollsPanelOpen;
+  panel.ontoggle = () => { rerollsPanelOpen = panel.open; };
+
+  const head = document.createElement("summary");
+  const left = document.createElement("span");
+  left.className = "rerolls-summary-left";
+  left.innerHTML = `<b>Previous Rerolls (${rerolls.length})</b> · `;
+  const activePill = document.createElement("span");
+  activePill.className = "pill " + (enabledCount ? "on" : "");
+  activePill.textContent = enabledCount ? `${enabledCount} active in prompt` : "0 active (rate or comment to include)";
+  left.appendChild(activePill);
+
+  const clrBtn = document.createElement("button");
+  clrBtn.type = "button";
+  clrBtn.className = "tiny";
+  clrBtn.textContent = "Clear All";
+  clrBtn.onclick = async e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (busy || killed) return;
+    try { renderState(await api("/api/rerolls/delete", {all: true})); setStatus("Cleared stored rerolls.", ""); }
+    catch (err) { showErr(err.message); }
+  };
+  head.append(left, clrBtn);
+  panel.appendChild(head);
+
+  const list = document.createElement("div");
+  list.className = "rerolls-list";
+
+  for (const r of rerolls) {
+    const item = document.createElement("div");
+    item.className = "reroll-item";
+
+    const rHead = document.createElement("div");
+    rHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap";
+    const rTitle = document.createElement("span");
+    rTitle.innerHTML = `<b>Reply #${r.idx + 1}</b> `;
+    const statusPill = document.createElement("span");
+    statusPill.className = "pill " + (r.enabled ? "on" : "");
+    statusPill.textContent = r.enabled ? "Included in rerolls" : "Unrated (ignored)";
+    rTitle.appendChild(statusPill);
+
+    const rBtns = document.createElement("span");
+    rBtns.className = "msg-btns";
+    const useBtn = document.createElement("button");
+    useBtn.className = "tiny"; useBtn.textContent = "Use This Reply";
+    useBtn.onclick = async () => {
+      if (busy || killed) return;
+      try { renderState(await api("/api/rerolls/select", {idx: r.idx})); setStatus(`Switched active reply to Reply #${r.idx + 1}.`, ""); }
+      catch (e) { showErr(e.message); }
+    };
+    const delBtn = document.createElement("button");
+    delBtn.className = "tiny"; delBtn.textContent = "Delete";
+    delBtn.onclick = async () => {
+      if (busy || killed) return;
+      try { renderState(await api("/api/rerolls/delete", {idx: r.idx})); setStatus(`Deleted Reply #${r.idx + 1}.`, ""); }
+      catch (e) { showErr(e.message); }
+    };
+    rBtns.append(useBtn, delBtn);
+    rHead.append(rTitle, rBtns);
+    item.appendChild(rHead);
+
+    const det = document.createElement("details");
+    det.className = "reroll-text-box";
+    const previewSnippet = (r.text || "(empty)").replace(/\s+/g, " ").slice(0, 100);
+    const sum = document.createElement("summary");
+    sum.textContent = `Reply text (${(r.text || "").length} chars): ${previewSnippet}${(r.text || "").length > 100 ? "..." : ""}`;
+    const pre = document.createElement("pre");
+    pre.textContent = r.text || "(empty)";
+    det.append(sum, pre);
+    item.appendChild(det);
+
+    const fields = document.createElement("div");
+    fields.className = "reroll-fields";
+    const rateIn = document.createElement("input");
+    rateIn.type = "text";
+    rateIn.value = r.rating || "";
+    rateIn.placeholder = 'Rating (e.g. "3/5" or "bad/10")';
+    const commIn = document.createElement("textarea");
+    commIn.rows = 2;
+    commIn.value = r.comment || "";
+    commIn.placeholder = "Reviewer comments (leave rating & comments blank to exclude)...";
+
+    const syncLocalPill = () => {
+      const en = !!(rateIn.value.trim() || commIn.value.trim());
+      statusPill.className = "pill " + (en ? "on" : "");
+      statusPill.textContent = en ? "Included in rerolls" : "Unrated (ignored)";
+    };
+    let saveTimer = null;
+    const persistRerollFeedback = async () => {
+      if (killed) return;
+      try {
+        const next = await api("/api/rerolls/update", {idx: r.idx, rating: rateIn.value, comment: commIn.value});
+        updateSummaryFromState(next);
+        const cnt = (next.rerolls || []).filter(x => x.enabled).length;
+        activePill.className = "pill " + (cnt ? "on" : "");
+        activePill.textContent = cnt ? `${cnt} active in prompt` : "0 active (rate or comment to include)";
+        syncLocalPill();
+      } catch (e) { showErr(e.message); }
+    };
+    const scheduleSave = () => {
+      syncLocalPill();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(persistRerollFeedback, 350);
+    };
+    rateIn.addEventListener("input", scheduleSave);
+    commIn.addEventListener("input", scheduleSave);
+    rateIn.addEventListener("change", () => { clearTimeout(saveTimer); persistRerollFeedback(); });
+    commIn.addEventListener("change", () => { clearTimeout(saveTimer); persistRerollFeedback(); });
+
+    fields.append(rateIn, commIn);
+    item.appendChild(fields);
+    list.appendChild(item);
+  }
+
+  panel.appendChild(list);
+  return panel;
+}
+
+function buildActiveFeedbackBox(m, s) {
+  const fb = s.current_feedback || {rating: "", comment: ""};
+  const box = document.createElement("div");
+  box.className = "feedback-box";
+
+  const head = document.createElement("div");
+  head.className = "feedback-head";
+  const left = document.createElement("span");
+  left.innerHTML = `<b>Feedback for Reroll</b> `;
+  const fbPill = document.createElement("span");
+  const isSet = !!((fb.rating || "").trim() || (fb.comment || "").trim());
+  fbPill.className = "pill " + (isSet ? "on" : "");
+  fbPill.textContent = isSet ? "Will attach on Regenerate" : "Optional — rate/comment before Regenerate";
+  left.appendChild(fbPill);
+
+  const rerollBtn = document.createElement("button");
+  rerollBtn.className = "tiny primary";
+  rerollBtn.textContent = isSet ? "Reroll with Feedback" : "Regenerate";
+  head.append(left, rerollBtn);
+
+  const fields = document.createElement("div");
+  fields.className = "reroll-fields";
+  const rateIn = document.createElement("input");
+  rateIn.id = "activeFeedbackRating";
+  rateIn.type = "text";
+  rateIn.value = fb.rating || "";
+  rateIn.placeholder = 'Rating (e.g. "3/5" or "bad/10")';
+  const commIn = document.createElement("textarea");
+  commIn.id = "activeFeedbackComment";
+  commIn.rows = 2;
+  commIn.value = fb.comment || "";
+  commIn.placeholder = "Comments for the next reroll (leave both blank to reroll without feedback)...";
+
+  const syncUi = () => {
+    const en = !!(rateIn.value.trim() || commIn.value.trim());
+    fbPill.className = "pill " + (en ? "on" : "");
+    fbPill.textContent = en ? "Will attach on Regenerate" : "Optional — rate/comment before Regenerate";
+    rerollBtn.textContent = en ? "Reroll with Feedback" : "Regenerate";
+  };
+  let saveTimer = null;
+  const persistCurrent = async () => {
+    if (killed) return;
+    try {
+      const next = await api("/api/rerolls/update", {idx: "current", rating: rateIn.value, comment: commIn.value});
+      updateSummaryFromState(next);
+      syncUi();
+    } catch (_) {}
+  };
+  const scheduleSave = () => {
+    syncUi();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistCurrent, 350);
+  };
+  rateIn.addEventListener("input", scheduleSave);
+  commIn.addEventListener("input", scheduleSave);
+  rateIn.addEventListener("change", () => { clearTimeout(saveTimer); persistCurrent(); });
+  commIn.addEventListener("change", () => { clearTimeout(saveTimer); persistCurrent(); });
+  rerollBtn.onclick = () => { clearTimeout(saveTimer); regenerateLast(m.idx, rateIn.value, commIn.value); };
+
+  fields.append(rateIn, commIn);
+  box.append(head, fields);
+  return box;
+}
+
+function renderState(s, suppressPending=false) {
+  APP = s;
+  const cfg = s.settings, isRem = (cfg.exec_mode || "local") === "remote", isComp = (cfg.api_mode || "completion") === "completion";
+  const dl = $("knownToolNames");
+  if (dl) {
+    dl.innerHTML = "";
+    for (const t of (s.all_tools || [])) {
+      const opt = document.createElement("option");
+      opt.value = t.name;
+      dl.appendChild(opt);
+    }
+  }
+  workspaceEl.value = cfg.workspace || "";
+  workspaceEl.placeholder = isRem ? "Remote workspace path on VM (blank = VM default)" : "Local project workspace path";
+  apiModeEl.value = cfg.api_mode || "completion";
+  tplBarEl.classList.toggle("open", isComp);
+  reasoningEl.style.display = isComp ? "none" : "";
+  jinjaPathEl.value = cfg.jinja_path || "";
+  bosTokenEl.value = cfg.bos_token || "";
+  eosTokenEl.value = cfg.eos_token || "";
+  const jinfo = s.jinja_info || {};
+  if (jinfo.error) {
+    tplStatusPillEl.className = "pill off";
+    tplStatusPillEl.textContent = "No template";
+    tplStatusPillEl.title = jinfo.error;
+  } else {
+    tplStatusPillEl.className = "pill on";
+    tplStatusPillEl.textContent = jinfo.source;
+    tplStatusPillEl.title = jinfo.resolved_path || "";
+  }
+  serverUrlEl.value = cfg.server_url;
+  execModeEl.value = cfg.exec_mode || "local";
+  receiverUrlEl.value = cfg.receiver_url || "http://127.0.0.1:9090";
+  keyPathEl.value = cfg.key_path || "key.bin";
+  allowPlainEl.checked = !!cfg.allow_plain_fallback;
+  renderModelOptions(s.available_models, cfg.model);
+  reasoningEl.value = cfg.reasoning_effort || "default";
+  if (document.activeElement !== extraOptEl) extraOptEl.value = cfg.extra_options_json || "{}";
+  $("apiKey").placeholder = s.has_key ? "(API key loaded)" : "Optional API key";
+  renderJobsPill(s.jobs);
+  syncCtxControls(cfg);
+  yoloModeEl.checked = !!cfg.yolo_mode;
+  yoloLabelEl.classList.toggle("armed", !!cfg.yolo_mode);
+
+  let optKeysCount = 0;
+  try { optKeysCount = Object.keys(JSON.parse(cfg.extra_options_json || "{}")).length; } catch (_) {}
+  $("optToggleBtn").textContent = optKeysCount ? `Options (JSON: ${optKeysCount})` : "Options (JSON)";
+
+  updateSummaryFromState(s);
+
+  const apiPill = isComp
+    ? `<span class="pill ${jinfo.error ? "off" : "live"}">API: /completion (${esc(jinfo.error ? "NO TEMPLATE" : jinfo.source)})</span>`
+    : `<span class="pill">API: /v1/chat/completions</span>`;
+  const execPill = isRem
+    ? `<span class="pill live">Exec: Remote (${esc(cfg.receiver_url)}${s.receiver_key_found ? " · Key OK" : (cfg.allow_plain_fallback ? " · Plain Fallback" : " · NO KEY")})</span>`
+    : `<span class="pill">Exec: Local (Host)</span>`;
+  const et = cfg.enabled_tools || {};
+  const anyRead = ["list_files", "read_file", "search_text"].some(n => et[n] !== false);
+  const anyWrite = ["edit_file", "write_file"].some(n => et[n] !== false);
+  const totalTools = (s.all_tools || []).length;
+  const enabledToolsCount = (s.active_tools || []).length;
+  const cmdToLabel = Number(cfg.cmd_timeout_sec) > 0 ? `${cfg.cmd_timeout_sec}s` : "unlimited";
+  const cmdCapLabel = Number(cfg.max_cmd_chars) > 0 ? `${Math.round(cfg.max_cmd_chars / 1000)}k` : "unlim";
+  const yoloPill = cfg.yolo_mode ? `<span class="pill off" style="font-weight:700">YOLO: ON${Number(cfg.yolo_max_steps) > 0 ? ` (max ${cfg.yolo_max_steps})` : " (unlimited)"}</span>` : "";
+  const readsText = !anyRead ? "OFF" : (cfg.yolo_mode ? "Auto (YOLO)" : (cfg.auto_read ? "Auto (Workspace)" : "Ask Approval"));
+  const writesText = !anyWrite ? "OFF" : (cfg.yolo_mode ? "Auto (YOLO)" : "ALWAYS Ask");
+  const shellEnabled = et.run_command !== undefined ? !!et.run_command : !!cfg.allow_run_command;
+  const shellText = shellEnabled ? `${cfg.yolo_mode ? "Auto (YOLO" : "ON (Ask"} · ${cmdToLabel} · cap ${cmdCapLabel})` : "OFF";
+  const u = s.last_usage ? `Last: ${s.last_usage.in} in / ${s.last_usage.think} reason / ${s.last_usage.out} out` : "No usage yet";
+  $("capbar").innerHTML = `
+    <div class="side-title">Capabilities &amp; Usage</div>
+    <div><span class="pill">${esc(u)}</span><span class="pill">Req: ${s.requests_used}</span></div>
+    <div>${yoloPill}${apiPill}${execPill}
+      <span class="pill ${enabledToolsCount ? "on" : "off"}">Tools: ${enabledToolsCount}/${totalTools}</span>
+      <span class="pill ${!anyRead ? "off" : ((cfg.auto_read || cfg.yolo_mode) ? "on" : "")}">Reads: ${readsText}</span>
+      <span class="pill ${!anyWrite ? "off" : (cfg.yolo_mode ? "off" : "on")}">Writes: ${writesText} + ${cfg.backup_on_write ? "Backup" : "No Backup"}</span>
+      <span class="pill ${shellEnabled ? (cfg.yolo_mode ? "off" : "on") : "off"}">Shell: ${shellText}</span>
+      <span class="pill">Server: ${esc(cfg.server_url)}</span>
+      <span class="pill">JSON opts: ${optKeysCount}</span>
+      <span class="pill">Blocked: ${(cfg.protected_patterns || []).length}</span>
+    </div>`;
+
+  chat.innerHTML = "";
+  const rerollsPanel = renderRerollsPanel(s);
+  let insertedRerollsPanel = false;
+
+  for (let i = 0; i < s.history.length; i++) {
+    const m = s.history[i], isLast = (i === s.history.length - 1);
+    if (isLast && m.role === "assistant" && rerollsPanel && !insertedRerollsPanel) {
+      chat.appendChild(rerollsPanel);
+      insertedRerollsPanel = true;
+    }
+
+    const card = document.createElement("div");
+    card.className = "msg " + (m.kind === "text" ? (m.role === "user" ? "user" : "model") : "tool") + (m.in_context ? "" : " trimmed");
+    const label = m.kind === "text" ? (m.role === "user" ? "You" : "Assistant") : (m.kind === "tool_call" ? "Tool Request" : "Tool Output");
+    const head = document.createElement("div"); head.className = "msg-head";
+    head.innerHTML = `<span><b>${label}</b>${m.in_context ? "" : ' · <span class="pill">Excluded from context</span>'}</span>`;
+    const btns = document.createElement("div"); btns.className = "msg-btns";
+    if (isLast && m.role === "assistant") {
+      const rBtn = document.createElement("button"); rBtn.className = "tiny"; rBtn.textContent = "Regenerate";
+      rBtn.onclick = () => {
+        const rEl = $("activeFeedbackRating"), cEl = $("activeFeedbackComment");
+        regenerateLast(m.idx, rEl ? rEl.value : undefined, cEl ? cEl.value : undefined);
+      };
+      btns.appendChild(rBtn);
+    }
+    if (m.kind === "text" || m.kind === "tool_call" || m.kind === "tool_result") {
+      const eBtn = document.createElement("button"); eBtn.className = "tiny"; eBtn.textContent = "Edit";
+      eBtn.onclick = () => openEditor(card, m);
+      btns.appendChild(eBtn);
+    }
+    const dBtn = document.createElement("button"); dBtn.className = "tiny"; dBtn.textContent = "Delete";
+    dBtn.onclick = async () => {
+      if (busy || killed) return;
+      try { renderState(await api("/api/history/delete", {idx: m.idx})); setStatus("Message deleted. Ready.", ""); }
+      catch (e) { showErr(e.message); }
+      finally { setBusy(false); promptEl.focus(); }
+    };
+    btns.appendChild(dBtn);
+    head.appendChild(btns);
+    card.appendChild(head);
+
+    const body = document.createElement("div"); body.className = "msg-body";
+    if (m.thought) {
+      const th = document.createElement("details"); th.className = "thought-box";
+      const sum = document.createElement("summary"); sum.textContent = `Reasoning (${m.thought.length.toLocaleString()} chars)`;
+      const tc = document.createElement("div"); tc.className = "thought-content"; tc.textContent = m.thought;
+      th.append(sum, tc); body.appendChild(th);
+    }
+    if (m.images && m.images.length) renderMessageImages(body, m.images);
+    if (m.text) { const tx = document.createElement("div"); tx.innerHTML = fmtText(m.text); body.appendChild(tx); }
+    for (const c of m.calls) {
+      if (c.name === "ask_user") {
+        const q = c.args.message || c.args.question || c.args.text || c.args.prompt || "";
+        const askDiv = document.createElement("div"); askDiv.className = "ask-box";
+        askDiv.innerHTML = `<b>Message to you:</b><div style="margin-top:4px">${fmtText(q)}</div>`;
+        body.appendChild(askDiv);
+      } else {
+        const d = document.createElement("div");
+        d.innerHTML = `<code>${esc(c.name)}</code> ${esc(JSON.stringify(c.args).slice(0, 300))}`;
+        body.appendChild(d);
+      }
+    }
+    for (const r of m.results) {
+      if (r.name === "ask_user" && r.result && r.result.user_reply != null) {
+        const rep = document.createElement("div"); rep.innerHTML = `<b>Your reply:</b><div style="margin-top:4px">${fmtText(r.result.user_reply)}</div>`; body.appendChild(rep);
+      } else {
+        const txt = typeof r.result === "string" ? r.result : JSON.stringify(r.result, null, 2);
+        const pre = document.createElement("pre"); pre.textContent = `[${r.name}] ` + (txt || "").slice(0, 1500); body.appendChild(pre);
+      }
+      if (r.result && r.result.backup_file) {
+        const rb = document.createElement("button"); rb.className = "tiny"; rb.style.marginTop = "6px";
+        rb.textContent = `Restore Backup (${r.result.backup_file})`;
+        rb.onclick = async () => { const out = await api("/api/restore", {backup_file: r.result.backup_file, target_path: r.result.path}); setStatus("Restored backup to " + out.restored, ""); };
+        body.appendChild(rb);
+      }
+    }
+    card.appendChild(body);
+    if (isLast && m.role === "assistant") {
+      card.appendChild(buildActiveFeedbackBox(m, s));
+    }
+    chat.appendChild(card);
+  }
+
+  if (rerollsPanel && !insertedRerollsPanel) {
+    chat.appendChild(rerollsPanel);
+  }
+
+  if (s.pending && s.pending.length) {
+    if (!suppressPending) {
+      renderPending(s.pending);
+      const onlyAsk = s.pending.every(c => c.name === "ask_user" && !c.blocked);
+      setStatus(onlyAsk ? "Paused: Assistant is waiting for your reply." : "Paused: Waiting for your approval before running tool(s).", "waiting");
+    }
+  } else if (!busy && !killed) {
+    const last = s.history[s.history.length - 1];
+    if (last && last.role === "assistant") setStatus("Ready: Press Generate (or Enter) with empty box to continue the last LLM message.", "");
+    else if (last) setStatus("Ready: Press Generate (or Enter) to reply to your last turn.", "");
+    else setStatus("Ready.", "");
+  }
+  updateSendLabel();
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function fetchModels(quiet=false) {
+  if (killed) return;
+  await saveQuickSettings();
+  if (!quiet) setStatus(`Querying /v1/models on ${serverUrlEl.value}...`, "working");
+  try {
+    const res = await api("/api/models", null, "GET");
+    renderState(res.state);
+    if (!quiet) setStatus(`Loaded ${res.count} model(s) from ${res.state.settings.server_url}.`, "");
+  } catch (e) { if (!quiet) showErr("Could not fetch /v1/models: " + e.message); }
+}
+
+function appendOptimisticUser(txt, images=[]) {
+  const card = document.createElement("div"); card.className = "msg user";
+  const head = document.createElement("div"); head.className = "msg-head";
+  head.innerHTML = `<span><b>You</b> · sending...</span>`;
+  const body = document.createElement("div"); body.className = "msg-body";
+  if (images && images.length) renderMessageImages(body, images);
+  if (txt) { const tx = document.createElement("div"); tx.innerHTML = fmtText(txt); body.appendChild(tx); }
+  card.append(head, body);
+  chat.appendChild(card); chat.scrollTop = chat.scrollHeight;
+}
+
+function createStreamCard(initialText="", initialThought="") {
+  const card = document.createElement("div"); card.className = "msg model";
+  card.innerHTML = `<div class="msg-head"><span class="stream-meta"><b>Assistant</b> · connecting...</span></div><details class="thought-box" style="display:none"><summary>Reasoning</summary><div class="thought-content"></div></details><div class="msg-body"><i>Connecting to llama-server...</i></div>`;
+  const thoughtEl = card.querySelector(".thought-box");
+  const ui = {
+    metaEl: card.querySelector(".stream-meta"),
+    thoughtEl,
+    thoughtSummaryEl: thoughtEl.querySelector("summary"),
+    thoughtContentEl: thoughtEl.querySelector(".thought-content"),
+    bodyEl: card.querySelector(".msg-body"),
+    thoughtTxt: initialThought,
+    bodyTxt: initialText
+  };
+  if (initialThought) {
+    ui.thoughtEl.style.display = "block";
+    ui.thoughtSummaryEl.textContent = `Reasoning (${initialThought.length.toLocaleString()} chars)`;
+    ui.thoughtContentEl.textContent = initialThought;
+  }
+  if (initialText) ui.bodyEl.innerHTML = fmtText(initialText);
+  chat.appendChild(card); chat.scrollTop = chat.scrollHeight;
+  return ui;
+}
+
+async function runStreamOnce(path, body, myOp) {
+  abortCtrl = new AbortController();
+  const hist = (APP && APP.history) || [], last = hist[hist.length - 1];
+  const isContLast = (path === "/api/continue_stream" && last && last.role === "assistant");
+  const isCompMode = !APP || (APP.settings.api_mode || "completion") === "completion";
+  let existingText = "", existingThought = "";
+  if (isContLast) {
+    existingText = last.text || ""; existingThought = last.thought || "";
+    if (chat.lastElementChild && chat.lastElementChild.classList.contains("model")) chat.lastElementChild.remove();
+  }
+  const res = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Session-Token": TOKEN}, body: JSON.stringify(body || {}), signal: abortCtrl.signal});
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || ("HTTP " + res.status)); }
+  const streamUI = createStreamCard(existingText, existingThought), reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", finalState = null, finishReason = "", hadOutput = false;
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done || myOp !== opId) break;
+    buf += dec.decode(value, {stream: true});
+    const lines = buf.split("\n"); buf = lines.pop();
+    for (const raw of lines) {
+      if (myOp !== opId) break;
+      const line = raw.trim();
+      if (!line.startsWith("data:")) continue;
+      const ev = JSON.parse(line.slice(5).trim());
+      if (ev.type === "ping") {
+        const lineTxt = `${ev.stage} (${ev.elapsed_s}s elapsed · ${ev.idle_s}s since data · ${ev.bytes} B · ${ev.chunks} chunks)`;
+        setStatus(lineTxt, "working"); streamUI.metaEl.innerHTML = `<b>Assistant</b> · ${esc(lineTxt)}`; renderJobsPill(ev.jobs);
+        if (!streamUI.bodyTxt && !streamUI.thoughtTxt) streamUI.bodyEl.innerHTML = `<i>${esc(lineTxt)}</i>`;
+      } else if (ev.type === "status") {
+        setStatus(ev.text, "working"); streamUI.metaEl.innerHTML = `<b>Assistant</b> · ${esc(ev.text)}`;
+      } else if (ev.type === "thought_delta") {
+        streamUI.thoughtEl.style.display = "block";
+        const addSep = !isCompMode && streamUI.thoughtTxt && !streamUI.thoughtTxt.endsWith("\n") && existingThought === streamUI.thoughtTxt;
+        streamUI.thoughtTxt += (addSep ? "\n" : "") + ev.delta;
+        streamUI.thoughtSummaryEl.textContent = `Reasoning (${streamUI.thoughtTxt.length.toLocaleString()} chars)`;
+        streamUI.thoughtContentEl.textContent = streamUI.thoughtTxt;
+        if (!streamUI.bodyTxt) streamUI.bodyEl.innerHTML = "<i>Reasoning live (answer follows)...</i>";
+        chat.scrollTop = chat.scrollHeight;
+      } else if (ev.type === "text_delta") {
+        streamUI.bodyTxt += ev.delta; streamUI.bodyEl.innerHTML = fmtText(streamUI.bodyTxt); chat.scrollTop = chat.scrollHeight;
+      } else if (ev.type === "error") { throw new Error(ev.error); }
+      else if (ev.type === "done" || ev.type === "stopped") { finalState = ev.state; finishReason = ev.finish_reason || ""; hadOutput = !!ev.had_output; }
+    }
+  }
+  return {state: finalState, finishReason, hadOutput};
+}
+
+const isFatalConfigErr = msg => /HTTP 400|HTTP 401|HTTP 403|HTTP 404|Invalid Options JSON|TemplateError|No Jinja template|not found/i.test(msg || "");
+
+async function runStream(firstPath, firstBody, myOp) {
+  let retryCount = 0, contCount = 0, path = firstPath, body = firstBody;
+  while (true) {
+    try {
+      const res = await runStreamOnce(path, body, myOp);
+      if (myOp !== opId || !res.state) return res.state;
+      if (autoContEl.checked && res.finishReason === "length" && res.hadOutput && !(res.state.pending && res.state.pending.length)) {
+        contCount++; renderState(res.state);
+        setStatus(`Auto-continue: hit max_tokens (length), continuing (#${contCount})...`, "working");
+        await sleep(500);
+        if (myOp !== opId || killed || !autoContEl.checked) return res.state;
+        path = "/api/continue_stream"; body = {}; continue;
+      }
+      return res.state;
+    } catch (e) {
+      if (e.name === "AbortError" || myOp !== opId || killed) throw e;
+      if (autoContEl.checked && !isFatalConfigErr(e.message)) {
+        retryCount++;
+        const waitSec = Math.min(10, retryCount * 2), fresh = await api("/api/state", null, "GET").catch(() => null);
+        if (fresh) renderState(fresh);
+        for (let s = waitSec; s > 0; s--) {
+          if (myOp !== opId || killed || !autoContEl.checked) throw e;
+          setStatus(`Auto-continue (attempt #${retryCount}): "${e.message}" — retrying in ${s}s...`, "waiting");
+          await sleep(1000);
+        }
+        if (myOp !== opId || killed || !autoContEl.checked) throw e;
+        path = "/api/continue_stream"; body = {}; continue;
+      }
+      throw e;
+    }
+  }
+}
+
+async function regenerateLast(idx, ratingVal=undefined, commentVal=undefined) {
+  if (busy || killed) return;
+  const myOp = ++opId; setBusy(true);
+  rerollsPanelOpen = false;
+  try {
+    const payload = {idx};
+    if (ratingVal !== undefined) payload.rating = ratingVal;
+    if (commentVal !== undefined) payload.comment = commentVal;
+    renderState(await api("/api/history/reroll", payload));
+    await saveQuickSettings();
+    setStatus("Regenerating reply...", "working");
+    const st = await runStream("/api/continue_stream", {}, myOp);
+    if (st && myOp === opId) await handlePostTurn(st, myOp);
+  } catch (e) {
+    if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); }
+  } finally { if (myOp === opId) { setBusy(false); promptEl.focus(); } }
+}
+
+function openEditor(card, m) {
+  if (busy || killed) return;
+  const body = card.querySelector(".msg-body"); body.innerHTML = "";
+
+  const errBox = document.createElement("div");
+  errBox.className = "warn-box";
+  errBox.style.display = "none";
+  const showEditErr = msg => { errBox.textContent = msg; errBox.style.display = "block"; };
+  const clearEditErr = () => { errBox.textContent = ""; errBox.style.display = "none"; };
+
+  if (m.role === "tool") {
+    const r0 = (m.results && m.results[0]) || {};
+    const initRaw = (typeof r0.result === "object" && r0.result !== null)
+      ? JSON.stringify(r0.result, null, 2)
+      : (r0.raw != null ? String(r0.raw) : String(r0.result ?? ""));
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "row";
+    metaRow.style.cssText = "margin-bottom:8px;flex-wrap:wrap";
+
+    const nameLbl = document.createElement("label");
+    nameLbl.className = "field-lbl grow";
+    nameLbl.textContent = "Tool Name";
+    const nameIn = document.createElement("input");
+    nameIn.type = "text";
+    nameIn.setAttribute("list", "knownToolNames");
+    nameIn.value = r0.name || "";
+    nameLbl.appendChild(nameIn);
+
+    const idLbl = document.createElement("label");
+    idLbl.className = "field-lbl";
+    idLbl.style.width = "160px";
+    idLbl.textContent = "Tool Call ID";
+    const idIn = document.createElement("input");
+    idIn.type = "text";
+    idIn.value = r0.tool_call_id || "call_0";
+    idLbl.appendChild(idIn);
+
+    metaRow.append(nameLbl, idLbl);
+    body.appendChild(metaRow);
+
+    const outHdr = document.createElement("div");
+    outHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;color:var(--muted);font-weight:600";
+    outHdr.innerHTML = "<span>Tool Output (JSON or plain text):</span>";
+    const fmtBtn = document.createElement("button");
+    fmtBtn.type = "button"; fmtBtn.className = "tiny"; fmtBtn.textContent = "Format JSON";
+    outHdr.appendChild(fmtBtn);
+    body.appendChild(outHdr);
+
+    const ta = document.createElement("textarea");
+    ta.style.cssText = "width:100%;font:12px/1.45 Consolas,monospace;resize:vertical";
+    ta.rows = Math.min(18, Math.max(4, initRaw.split("\n").length + 1));
+    ta.value = initRaw;
+    fmtBtn.onclick = () => {
+      clearEditErr();
+      try { ta.value = JSON.stringify(JSON.parse(ta.value), null, 2); }
+      catch (e) { showEditErr("Invalid JSON: " + e.message); }
+    };
+    body.append(ta, errBox);
+
+    const acts = document.createElement("div"); acts.className = "actions";
+    const save = document.createElement("button"); save.textContent = "Save";
+    const rerun = document.createElement("button"); rerun.className = "primary"; rerun.textContent = "Save & Re-run from here";
+    const cancel = document.createElement("button"); cancel.textContent = "Cancel";
+
+    const buildToolPayload = () => ({
+      idx: m.idx,
+      text: ta.value,
+      name: nameIn.value.trim(),
+      tool_call_id: idIn.value.trim() || "call_0",
+    });
+
+    save.onclick = async () => {
+      clearEditErr();
+      try { renderState(await api("/api/history/edit", buildToolPayload())); }
+      catch (e) { showEditErr(e.message); }
+    };
+    rerun.onclick = async () => {
+      clearEditErr();
+      const myOp = ++opId; setBusy(true); setStatus("Re-running from edited tool output...", "working");
+      try {
+        await saveQuickSettings();
+        const st = await runStream("/api/history/edit_stream", buildToolPayload(), myOp);
+        if (st && myOp === opId) await handlePostTurn(st, myOp);
+      } catch (e) {
+        if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); }
+      } finally { if (myOp === opId) setBusy(false); }
+    };
+    cancel.onclick = () => renderState(APP);
+    acts.append(save, rerun, cancel);
+    body.appendChild(acts);
+    return;
+  }
+
+  let thoughtTa = null;
+  let editImages = (m.images || []).map(im => ({...im}));
+  if (m.role === "user" && editImages.length) {
+    const imgWrap = document.createElement("div");
+    imgWrap.className = "staged-images has-items";
+    imgWrap.style.margin = "0 0 8px 0";
+    const renderEditImgs = () => {
+      imgWrap.innerHTML = "";
+      imgWrap.classList.toggle("has-items", editImages.length > 0);
+      editImages.forEach((im, idx) => {
+        const it = document.createElement("div"); it.className = "staged-item"; it.title = im.name;
+        const img = document.createElement("img"); img.src = im.data_url; img.alt = im.name;
+        img.onclick = () => openImageModal(im.name, im.data_url);
+        const rm = document.createElement("button"); rm.type = "button"; rm.className = "staged-remove"; rm.textContent = "×";
+        rm.onclick = () => { editImages.splice(idx, 1); renderEditImgs(); };
+        it.append(img, rm); imgWrap.appendChild(it);
+      });
+    };
+    renderEditImgs();
+    body.appendChild(imgWrap);
+  }
+  if (m.role === "assistant") {
+    const buildThoughtEditor = val => {
+      const lbl = document.createElement("div"); lbl.style.cssText = "font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600"; lbl.textContent = "Reasoning / Thinking:";
+      thoughtTa = document.createElement("textarea"); thoughtTa.style.cssText = "width:100%;margin-bottom:8px;background:var(--sub)";
+      thoughtTa.rows = Math.min(12, Math.max(3, (val || "").split("\n").length + 1)); thoughtTa.value = val || "";
+      body.prepend(lbl, thoughtTa);
+    };
+    if (m.thought) buildThoughtEditor(m.thought);
+    else {
+      const addThoughtBtn = document.createElement("button"); addThoughtBtn.className = "tiny"; addThoughtBtn.style.marginBottom = "6px"; addThoughtBtn.textContent = "+ Add Thinking";
+      addThoughtBtn.onclick = () => { addThoughtBtn.remove(); buildThoughtEditor(""); thoughtTa.focus(); };
+      body.appendChild(addThoughtBtn);
+    }
+    const textLbl = document.createElement("div"); textLbl.style.cssText = "font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600"; textLbl.textContent = "Response:";
+    body.appendChild(textLbl);
+  }
+
+  const ta = document.createElement("textarea");
+  ta.style.width = "100%";
+  ta.rows = Math.min(12, Math.max(3, (m.text || "").split("\n").length + 1));
+  ta.value = m.text || "";
+  body.appendChild(ta);
+
+  let editCalls = (m.calls || []).map((c, idx) => ({
+    id: c.id || `call_${idx}`,
+    name: c.name || "",
+    raw_args: c.raw_args != null ? c.raw_args : JSON.stringify(c.args || {}, null, 2),
+  }));
+  let touchToolCalls = (m.kind === "tool_call");
+
+  if (m.role === "assistant") {
+    const callsSection = document.createElement("div");
+    callsSection.style.marginTop = "10px";
+
+    const renderCallsEditor = () => {
+      callsSection.innerHTML = "";
+      if (!editCalls.length) {
+        const addBtn = document.createElement("button");
+        addBtn.type = "button"; addBtn.className = "tiny"; addBtn.textContent = "+ Add Tool Call";
+        addBtn.onclick = () => {
+          touchToolCalls = true;
+          editCalls.push({id: "call_0", name: "", raw_args: "{}"});
+          renderCallsEditor();
+        };
+        callsSection.appendChild(addBtn);
+        return;
+      }
+
+      const hdr = document.createElement("div");
+      hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:var(--muted);font-weight:600";
+      hdr.innerHTML = `<span>Tool Calls (${editCalls.length}):</span>`;
+      const addBtn = document.createElement("button");
+      addBtn.type = "button"; addBtn.className = "tiny"; addBtn.textContent = "+ Add Tool Call";
+      addBtn.onclick = () => {
+        touchToolCalls = true;
+        editCalls.push({id: `call_${editCalls.length}`, name: "", raw_args: "{}"});
+        renderCallsEditor();
+      };
+      hdr.appendChild(addBtn);
+      callsSection.appendChild(hdr);
+
+      editCalls.forEach((c, ci) => {
+        const box = document.createElement("div");
+        box.style.cssText = "border:1px solid var(--bd);border-radius:6px;padding:8px;background:var(--sub);margin-bottom:8px;display:flex;flex-direction:column;gap:6px";
+
+        const topRow = document.createElement("div");
+        topRow.className = "row";
+        topRow.style.flexWrap = "wrap";
+
+        const nmLbl = document.createElement("label");
+        nmLbl.className = "field-lbl grow";
+        nmLbl.textContent = `Tool #${ci + 1} Name`;
+        const nmIn = document.createElement("input");
+        nmIn.type = "text";
+        nmIn.setAttribute("list", "knownToolNames");
+        nmIn.placeholder = "e.g. read_file";
+        nmIn.value = c.name;
+        nmIn.oninput = () => { c.name = nmIn.value; };
+        nmLbl.appendChild(nmIn);
+
+        const idLbl = document.createElement("label");
+        idLbl.className = "field-lbl";
+        idLbl.style.width = "130px";
+        idLbl.textContent = "Call ID";
+        const idIn = document.createElement("input");
+        idIn.type = "text";
+        idIn.placeholder = `call_${ci}`;
+        idIn.value = c.id;
+        idIn.oninput = () => { c.id = idIn.value; };
+        idLbl.appendChild(idIn);
+
+        const btnCol = document.createElement("div");
+        btnCol.style.cssText = "display:flex;gap:4px;align-self:flex-end";
+        const fmtBtn = document.createElement("button");
+        fmtBtn.type = "button"; fmtBtn.className = "tiny"; fmtBtn.textContent = "Format JSON";
+        const rmBtn = document.createElement("button");
+        rmBtn.type = "button"; rmBtn.className = "tiny bad"; rmBtn.textContent = "Remove";
+        rmBtn.onclick = () => {
+          touchToolCalls = true;
+          editCalls.splice(ci, 1);
+          renderCallsEditor();
+        };
+        btnCol.append(fmtBtn, rmBtn);
+
+        topRow.append(nmLbl, idLbl, btnCol);
+
+        const argsLbl = document.createElement("label");
+        argsLbl.className = "field-lbl";
+        argsLbl.textContent = "Arguments (JSON)";
+        const argsTa = document.createElement("textarea");
+        argsTa.style.cssText = "width:100%;font:12px/1.45 Consolas,monospace;resize:vertical";
+        argsTa.rows = Math.min(14, Math.max(3, (c.raw_args || "").split("\n").length + 1));
+        argsTa.value = c.raw_args;
+        argsTa.oninput = () => { c.raw_args = argsTa.value; };
+        fmtBtn.onclick = () => {
+          clearEditErr();
+          try {
+            const parsed = JSON.parse(argsTa.value.trim() || "{}");
+            argsTa.value = JSON.stringify(parsed, null, 2);
+            c.raw_args = argsTa.value;
+          } catch (e) {
+            showEditErr(`Tool call #${ci + 1} invalid JSON: ${e.message}`);
+          }
+        };
+        argsLbl.appendChild(argsTa);
+
+        box.append(topRow, argsLbl);
+        callsSection.appendChild(box);
+      });
+    };
+
+    renderCallsEditor();
+    body.appendChild(callsSection);
+  }
+
+  body.appendChild(errBox);
+
+  const buildValidatedCalls = () => {
+    const out = [];
+    for (let i = 0; i < editCalls.length; i++) {
+      const c = editCalls[i];
+      const name = (c.name || "").trim();
+      if (!name) throw new Error(`Tool call #${i + 1} must have a tool name.`);
+      const raw = (c.raw_args || "").trim() || "{}";
+      let parsed;
+      try { parsed = JSON.parse(raw); }
+      catch (e) { throw new Error(`Tool call #${i + 1} (${name}) arguments must be valid JSON: ${e.message}`); }
+      out.push({
+        id: (c.id || "").trim() || `call_${i}`,
+        name,
+        arguments: JSON.stringify(parsed),
+      });
+    }
+    return out;
+  };
+
+  const acts = document.createElement("div"); acts.className = "actions";
+  const save = document.createElement("button"); save.textContent = "Save";
+  const rerun = document.createElement("button"); rerun.className = "primary"; rerun.textContent = "Save & Re-run from here";
+  const cancel = document.createElement("button"); cancel.textContent = "Cancel";
+
+  save.onclick = async () => {
+    clearEditErr();
+    try {
+      const payload = {idx: m.idx, text: ta.value};
+      if (m.role === "user") payload.images = editImages;
+      if (thoughtTa !== null) payload.thought = thoughtTa.value;
+      if (m.role === "assistant" && (touchToolCalls || editCalls.length > 0)) {
+        payload.tool_calls = buildValidatedCalls();
+      }
+      renderState(await api("/api/history/edit", payload));
+    } catch (e) {
+      showEditErr(e.message);
+    }
+  };
+
+  rerun.onclick = async () => {
+    clearEditErr();
+    const myOp = ++opId; setBusy(true); setStatus("Re-running from edited message...", "working");
+    try {
+      await saveQuickSettings();
+      const payload = {idx: m.idx, text: ta.value};
+      if (m.role === "user") payload.images = editImages;
+      if (thoughtTa !== null) payload.thought = thoughtTa.value;
+      const st = await runStream("/api/history/edit_stream", payload, myOp);
+      if (st && myOp === opId) await handlePostTurn(st, myOp);
+    } catch (e) {
+      if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); }
+    } finally { if (myOp === opId) setBusy(false); }
+  };
+
+  cancel.onclick = () => renderState(APP);
+  acts.append(save);
+  if (m.role === "user") acts.append(rerun);
+  acts.append(cancel);
+  body.appendChild(acts);
+}
+
+function renderPending(calls) {
+  const onlyAsk = calls.every(c => c.name === "ask_user" && !c.blocked);
+  const box = document.createElement("div"); box.className = "msg tool";
+  box.innerHTML = `<div class="msg-head"><b>${onlyAsk ? "Assistant is asking you" : "Pending Action Approval (nothing runs until you click Approve)"}</b></div>` + calls.map(c => {
+    if (c.name === "ask_user" && !c.blocked) {
+      return `<div class="ask-box">${fmtText(c.preview || "(empty message)")}</div>` +
+        `<textarea data-ask-id="${c.id}" rows="3" style="width:100%;margin-top:8px;resize:vertical" placeholder="Type your reply to the assistant... (Enter = send, Shift+Enter = newline)"></textarea>`;
+    }
+    return `<div><b>${esc(c.name)}</b> <code>${esc(JSON.stringify(c.args))}</code></div>` +
+      (c.warning ? `<div class="warn-box">${esc(c.warning)}</div>` : "") +
+      (c.blocked ? `<div class="warn-box">Blocked: ${esc(c.blocked)}</div>` : "") +
+      (c.preview ? `<pre>${(c.name === "write_file" || c.name === "edit_file") ? fmtDiff(c.preview) : esc(c.preview)}</pre>` : "");
+  }).join("<hr style='border:0;border-top:1px solid #d0d7de;margin:8px 0'>");
+
+  const getReplies = () => { const out = {}; box.querySelectorAll("textarea[data-ask-id]").forEach(el => { out[Number(el.dataset.askId)] = el.value.trim(); }); return out; };
+  const acts = document.createElement("div"); acts.className = "actions";
+  const ok = document.createElement("button"); ok.className = "ok"; ok.textContent = onlyAsk ? "Send Reply" : "Approve & Run";
+  const no = document.createElement("button"); no.className = "bad"; no.textContent = onlyAsk ? "Decline" : "Deny";
+  const noMsg = document.createElement("button"); noMsg.textContent = "Deny with a message";
+  const killInline = document.createElement("button"); killInline.className = "bad"; killInline.style.display = "none"; killInline.textContent = "Kill Running Command";
+  const note = document.createElement("span"); note.style.fontSize = "12px"; note.style.color = "#59636e";
+
+  const msgRow = document.createElement("div"); msgRow.style.display = "none"; msgRow.style.marginTop = "8px";
+  msgRow.innerHTML = `<textarea rows="2" style="width:100%;resize:vertical" placeholder="Tell the LLM why this was denied (Enter = send denial, Shift+Enter = newline)..."></textarea><div class="actions"><button class="bad send-deny">Send Denial</button><button class="cancel-deny">Cancel</button></div>`;
+  const ta = msgRow.querySelector("textarea"), sendDenyBtn = msgRow.querySelector(".send-deny"), cancelDenyBtn = msgRow.querySelector(".cancel-deny");
+
+  const sendApproved = () => {
+    const replies = getReplies();
+    if (onlyAsk && Object.values(replies).every(v => !v)) {
+      setStatus("Type a reply first (or click Decline).", "waiting");
+      const firstAsk = box.querySelector("textarea[data-ask-id]"); if (firstAsk) firstAsk.focus(); return;
+    }
+    submitTools(calls, true, ok, no, noMsg, note, "", null, killInline, replies);
+  };
+  ok.onclick = sendApproved;
+  no.onclick = () => submitTools(calls, false, ok, no, noMsg, note);
+  noMsg.onclick = () => { msgRow.style.display = "block"; ta.focus(); };
+  const doSendDeny = () => submitTools(calls, false, ok, no, noMsg, note, ta.value.trim(), sendDenyBtn);
+  sendDenyBtn.onclick = doSendDeny;
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSendDeny(); } });
+  cancelDenyBtn.onclick = () => { msgRow.style.display = "none"; };
+  killInline.onclick = () => killRunningCmd();
+  box.querySelectorAll("textarea[data-ask-id]").forEach(el => {
+    el.addEventListener("keydown", e => { if (onlyAsk && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendApproved(); } });
+  });
+  if (onlyAsk) acts.append(ok, no, note); else acts.append(ok, no, noMsg, killInline, note);
+  box.append(acts, msgRow); chat.appendChild(box);
+  if (onlyAsk) {
+    const firstAsk = box.querySelector("textarea[data-ask-id]");
+    if (firstAsk && (document.activeElement === document.body || (document.activeElement === promptEl && !promptEl.value))) firstAsk.focus();
+  }
+}
+
+async function killRunningCmd() {
+  if (killed) return;
+  killCmdBtn.disabled = true; setStatus("Killing running command...", "waiting");
+  try { renderJobsPill((await api("/api/kill_cmd", {})).jobs); }
+  catch (e) { showErr("Failed to kill command: " + e.message); }
+}
+
+async function submitTools(calls, approved, okBtn=null, noBtn=null, noMsgBtn=null, noteEl=null, reason="", sendDenyBtn=null, killInlineBtn=null, replies={}) {
+  if (killed) return;
+  if (busy) { setStatus("Already busy—click Stop first if stuck.", "waiting"); return; }
+  const myOp = ++opId; setBusy(true);
+  const onlyAsk = calls.every(c => c.name === "ask_user" && !c.blocked), hasShell = approved && calls.some(c => c.name === "run_command"), isRem = execModeEl.value === "remote";
+  if (okBtn) { okBtn.disabled = true; okBtn.textContent = approved ? (onlyAsk ? "Sending..." : "Running...") : okBtn.textContent; }
+  if (noBtn) { noBtn.disabled = true; noBtn.textContent = (!approved && !reason) ? (onlyAsk ? "Declining..." : "Denying...") : noBtn.textContent; }
+  if (noMsgBtn) noMsgBtn.disabled = true;
+  if (sendDenyBtn) { sendDenyBtn.disabled = true; sendDenyBtn.textContent = "Sending..."; }
+  if (killInlineBtn && hasShell) killInlineBtn.style.display = "inline-block";
+  if (noteEl) noteEl.textContent = approved ? (onlyAsk ? "Sending your reply..." : (isRem ? "Executing tool on VM receiver..." : "Executing tool locally...")) : (reason ? "Sending denial reason..." : "Recording denial...");
+  setStatus(approved ? (onlyAsk ? "Sending reply to assistant..." : `Running tool(s) (${isRem ? "remote" : "local"}): ${calls.map(c => c.name).join(", ")}...`) : (reason ? "Sending denial with message..." : "Recording denial..."), "working");
+
+  let toolPoll = null;
+  if (approved && !onlyAsk) {
+    toolPoll = setInterval(async () => {
+      if (myOp !== opId) return;
+      try {
+        const res = await api("/api/jobs", null, "GET"); renderJobsPill(res.jobs);
+        if (res.jobs && res.jobs.length) {
+          const txt = `${res.jobs[0].stage} (${res.jobs[0].elapsed_s}s elapsed)`;
+          setStatus(txt, "working"); if (noteEl) noteEl.textContent = txt;
+        }
+      } catch (_) {}
+    }, 500);
+  }
+  try {
+    abortCtrl = new AbortController();
+    const afterTools = await api("/api/tools_run", {decisions: calls.map(c => ({id: c.id, approved, reason, reply: replies[c.id] || ""}))}, "POST", abortCtrl.signal);
+    if (toolPoll) { clearInterval(toolPoll); toolPoll = null; }
+    if (myOp !== opId) return;
+    renderState(afterTools); setStatus("Tool response recorded. Sending to llama-server...", "working");
+    const st = await runStream("/api/continue_stream", {}, myOp);
+    if (st && myOp === opId) await handlePostTurn(st, myOp);
+  } catch (e) {
+    if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); }
+  } finally {
+    if (toolPoll) clearInterval(toolPoll); killCmdBtn.disabled = true; if (myOp === opId) setBusy(false);
+  }
+}
+
+async function handlePostTurn(state, myOp, yoloStep=0) {
+  if (myOp !== opId || killed) return;
+  const pending = state.pending || [], cfg = state.settings, hasAskUser = pending.some(c => c.name === "ask_user"),
+    allRead = pending.length > 0 && pending.every(c => !c.risky), maxSteps = Math.max(0, Number(cfg.yolo_max_steps) || 0),
+    yoloAllowed = pending.length > 0 && !!cfg.yolo_mode && !hasAskUser && (maxSteps === 0 || yoloStep < maxSteps),
+    willAutoRun = yoloAllowed || (allRead && !!cfg.auto_read);
+  renderState(state, willAutoRun);
+  if (!pending.length) return;
+  if (willAutoRun) {
+    const nextStep = yoloAllowed ? (yoloStep + 1) : yoloStep;
+    const modeTag = yoloAllowed ? `YOLO auto-running (#${nextStep}${maxSteps ? "/" + maxSteps : ""})` : "Auto-running read tool(s)";
+    setStatus(`${modeTag}: ${pending.map(c => c.name).join(", ")}...`, "working");
+    const autoCard = document.createElement("div"); autoCard.className = "msg tool";
+    autoCard.innerHTML = `<div class="msg-head"><b>${esc(modeTag)}</b></div>` + pending.map(c => `<div><code>${esc(c.name)}</code> <code>${esc(JSON.stringify(c.args).slice(0, 300))}</code></div>`).join("");
+    chat.appendChild(autoCard); chat.scrollTop = chat.scrollHeight;
+    const toolPoll = setInterval(async () => {
+      if (myOp !== opId || killed) return;
+      try {
+        const res = await api("/api/jobs", null, "GET"); renderJobsPill(res.jobs);
+        if (res.jobs && res.jobs.length) setStatus(`${modeTag}: ${res.jobs[0].stage} (${res.jobs[0].elapsed_s}s elapsed)`, "working");
+      } catch (_) {}
+    }, 500);
+    let afterTools;
+    try {
+      abortCtrl = new AbortController();
+      afterTools = await api("/api/tools_run", {decisions: pending.map(c => ({id: c.id, approved: true}))}, "POST", abortCtrl.signal);
+    } finally { clearInterval(toolPoll); killCmdBtn.disabled = true; }
+    if (myOp !== opId || killed) return;
+    renderState(afterTools); setStatus(`${modeTag}: sending output to llama-server...`, "working");
+    const next = await runStream("/api/continue_stream", {}, myOp);
+    if (next && myOp === opId && !killed) return handlePostTurn(next, myOp, nextStep);
+  } else if (cfg.yolo_mode && !hasAskUser && maxSteps > 0 && yoloStep >= maxSteps) {
+    setStatus(`YOLO step limit (${maxSteps}) reached — review pending action(s) and click Approve & Run to continue.`, "waiting");
+  }
+}
+
+async function maybeAutoRunPending(s) {
+  if (busy || killed || !s || !s.pending || !s.pending.length) return;
+  const hasAskUser = s.pending.some(c => c.name === "ask_user"), allRead = s.pending.every(c => !c.risky);
+  if ((!hasAskUser && s.settings.yolo_mode) || (allRead && s.settings.auto_read)) {
+    const myOp = ++opId; setBusy(true);
+    try { await handlePostTurn(s, myOp, 0); }
+    catch (e) { if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); } }
+    finally { if (myOp === opId) { setBusy(false); promptEl.focus(); } }
+  }
+}
+
+async function saveQuickSettings() {
+  const next = await api("/api/settings", {
+    workspace: workspaceEl.value, exec_mode: execModeEl.value, receiver_url: receiverUrlEl.value,
+    key_path: keyPathEl.value, allow_plain_fallback: allowPlainEl.checked, api_mode: apiModeEl.value,
+    jinja_path: jinjaPathEl.value, bos_token: bosTokenEl.value, eos_token: eosTokenEl.value,
+    server_url: serverUrlEl.value, model: modelEl.value, reasoning_effort: reasoningEl.value,
+    extra_options_json: extraOptEl.value, auto_continue: autoContEl.checked, yolo_mode: yoloModeEl.checked,
+    api_key: $("apiKey").value.trim(),
+  });
+  $("apiKey").value = "";
+  return next;
+}
+
+$("optToggleBtn").onclick = () => optBarEl.classList.toggle("open");
+$("loadTemplateBtn").onclick = () => { extraOptEl.value = SAMPLER_TEMPLATE; };
+$("clearOptBtn").onclick = () => { extraOptEl.value = "{}"; };
+$("saveOptBtn").onclick = async () => { try { renderState(await saveQuickSettings()); setStatus("Options (JSON) validated and saved.", ""); } catch (e) { showErr(e.message); } };
+serverUrlEl.onchange = () => fetchModels(false);
+serverUrlEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); fetchModels(false); } });
+apiModeEl.onchange = async () => {
+  try {
+    const s = await saveQuickSettings(); renderState(s);
+    setStatus(`Switched API mode to ${s.settings.api_mode === "completion" ? "Text Completion (/completion)" : "OpenAI Chat (/v1/chat/completions)"}.`, "");
+  } catch (e) { showErr(e.message); }
+};
+for (const el of [jinjaPathEl, bosTokenEl, eosTokenEl]) {
+  el.onchange = () => saveQuickSettings().then(s => { renderState(s); setStatus(`Saved Jinja settings (${s.jinja_info.error ? "no template" : s.jinja_info.source}).`, ""); }).catch(e => showErr(e.message));
+}
+
+async function uploadJinjaFile(file, syncDialog=false) {
+  if (!file) return;
+  const content = await file.text(), s = await api("/api/jinja/upload", {name: file.name, content});
+  renderState(s); if (syncDialog) populateJinjaDialog(s);
+  setStatus(`Loaded Jinja template: ${file.name} (${content.length} chars).`, "");
+}
+$("browseJinjaBtn").onclick = () => { jinjaFileInputEl.dataset.syncDlg = "0"; jinjaFileInputEl.value = ""; jinjaFileInputEl.click(); };
+$("dlgBrowseBtn").onclick = () => { jinjaFileInputEl.dataset.syncDlg = "1"; jinjaFileInputEl.value = ""; jinjaFileInputEl.click(); };
+jinjaFileInputEl.onchange = async () => { try { await uploadJinjaFile(jinjaFileInputEl.files[0], jinjaFileInputEl.dataset.syncDlg === "1"); } catch (e) { showErr(e.message); } };
+
+async function fetchPropsTemplate(syncDialog=false) {
+  await saveQuickSettings();
+  setStatus(`Fetching /props chat_template from ${serverUrlEl.value}...`, "working");
+  const res = await api("/api/props_template", null, "GET");
+  renderState(res.state); if (syncDialog) populateJinjaDialog(res.state);
+  setStatus(`Loaded chat_template from llama-server /props (${res.state.jinja_info.chars} chars).`, "");
+}
+$("fetchPropsBtn").onclick = () => fetchPropsTemplate(false).catch(e => showErr(e.message));
+$("dlgFetchPropsBtn").onclick = () => fetchPropsTemplate(true).catch(e => alert(e.message));
+
+function populateJinjaDialog(s) {
+  const cfg = s.settings;
+  $("dlgTplInfo").textContent = s.jinja_info.error ? `Status: ${s.jinja_info.error}` : `Active: ${s.jinja_info.source}`;
+  $("dlgJinjaPath").value = cfg.jinja_path || "";
+  $("dlgBosToken").value = cfg.bos_token || "";
+  $("dlgEosToken").value = cfg.eos_token || "";
+  $("dlgTplKwargs").value = cfg.template_kwargs_json || "{}";
+  $("dlgStopStrings").value = (cfg.stop_strings || []).map(x => x.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")).join("\n");
+  $("dlgJinjaInline").value = cfg.jinja_inline || "";
+  $("dlgPreviewWrap").style.display = "none";
+}
+$("editJinjaBtn").onclick = () => { populateJinjaDialog(APP); $("jinjaDlg").showModal(); };
+$("dlgPreviewBtn").onclick = async () => {
+  const wrap = $("dlgPreviewWrap"), meta = $("dlgPreviewMeta"), out = $("dlgPreviewOut");
+  try {
+    const res = await api("/api/jinja/preview", {
+      jinja_path: $("dlgJinjaPath").value, jinja_inline: $("dlgJinjaInline").value,
+      bos_token: $("dlgBosToken").value, eos_token: $("dlgEosToken").value,
+      template_kwargs_json: $("dlgTplKwargs").value, stop_strings: $("dlgStopStrings").value,
+    });
+    wrap.style.display = "block";
+    const ds = res.derived_spec || {};
+    meta.textContent = `Source: ${res.source} · ${res.chars} chars · ~${res.approx_tokens} tok · imgs=${res.images_count || 0} · initial_in_thought=${res.initial_in_thought} · think=[${JSON.stringify(ds.think_open || "")}, ${JSON.stringify(ds.think_close || "")}] · stop=${JSON.stringify(res.stop)} · derived_tool=${JSON.stringify(ds.tool_spec || {})}`;
+    out.textContent = res.prompt;
+  } catch (e) { wrap.style.display = "block"; meta.textContent = "Render error:"; out.textContent = e.message; }
+};
+$("dlgSaveBtn").onclick = async () => {
+  try {
+    const next = await api("/api/jinja/save", {
+      jinja_path: $("dlgJinjaPath").value, jinja_inline: $("dlgJinjaInline").value,
+      bos_token: $("dlgBosToken").value, eos_token: $("dlgEosToken").value,
+      template_kwargs_json: $("dlgTplKwargs").value, stop_strings: $("dlgStopStrings").value,
+    });
+    $("jinjaDlg").close(); renderState(next);
+    setStatus(`Saved Jinja template settings (${next.jinja_info.error ? "no template" : next.jinja_info.source}).`, "");
+  } catch (e) { alert(e.message); }
+};
+
+for (const el of [execModeEl, receiverUrlEl, keyPathEl, allowPlainEl]) {
+  el.onchange = () => saveQuickSettings().then(s => { renderState(s); setStatus(`Saved (${s.settings.exec_mode.toUpperCase()} · ${s.settings.receiver_url}).`, ""); }).catch(e => showErr(e.message));
+}
+
+async function saveContextLimit(rawVal) {
+  const mode = ctxModeEl.value, body = {context_mode: mode, auto_continue: autoContEl.checked};
+  if (mode === "messages") body.context_max_msgs = Math.max(1, Math.floor(Number(rawVal) || 1));
+  if (mode === "tokens") body.context_max_tokens = Math.max(1, Math.floor(Number(rawVal) || 1));
+  renderState(await api("/api/settings", body));
+}
+ctxModeEl.onchange = async () => { if (APP) { APP.settings.context_mode = ctxModeEl.value; syncCtxControls(APP.settings); } await saveContextLimit(ctxNumberEl.value).catch(e => showErr(e.message)); };
+autoContEl.onchange = () => saveContextLimit(ctxNumberEl.value).catch(e => showErr(e.message));
+yoloModeEl.onchange = async () => {
+  const want = yoloModeEl.checked;
+  if (want) {
+    const shellNote = (APP && !APP.settings.allow_run_command) ? "\n\nThis will also enable Shell (run_command) and auto-run commands." : "";
+    if (!confirm(`Enable YOLO Mode?\n\nAll file reads, edits/writes, and shell commands will run automatically without approval.${shellNote}\n\n(Protected patterns and ask_user still pause/block.)`)) { yoloModeEl.checked = false; return; }
+  }
+  try {
+    const body = {yolo_mode: want};
+    if (want && APP && !APP.settings.allow_run_command) body.allow_run_command = true;
+    const s = await api("/api/settings", body); renderState(s);
+    setStatus(want ? "YOLO Mode ENABLED — tools & commands will auto-run." : "YOLO Mode disabled.", want ? "waiting" : "");
+    if (want) await maybeAutoRunPending(s);
+  } catch (e) { yoloModeEl.checked = !want; showErr(e.message); }
+};
+ctxSliderEl.oninput = () => { ctxNumberEl.value = ctxSliderEl.value; };
+ctxSliderEl.onchange = () => saveContextLimit(ctxSliderEl.value).catch(e => showErr(e.message));
+ctxNumberEl.onchange = () => saveContextLimit(ctxNumberEl.value).catch(e => showErr(e.message));
+ctxNumberEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveContextLimit(ctxNumberEl.value).catch(err => showErr(err.message)); } });
+
+async function send() {
+  if (killed) return;
+  if (busy) { setStatus("Busy—click Stop first if stuck.", "waiting"); return; }
+  const txt = promptEl.value.trim(), imgs = stagedImages.slice(), hist = (APP && APP.history) || [], last = hist[hist.length - 1];
+  const hasNewInput = !!(txt || imgs.length);
+  const canContinue = !hasNewInput && last && !(APP.pending && APP.pending.length);
+  if (!hasNewInput && !canContinue) {
+    if (APP && APP.pending && APP.pending.length) setStatus("Approve or Deny the pending tool call above first.", "waiting");
+    else setStatus("Type a message or attach an image first.", "");
+    promptEl.focus(); return;
+  }
+  const myOp = ++opId; setBusy(true);
+  try {
+    await saveQuickSettings();
+    if (hasNewInput) {
+      rerollsPanelOpen = false;
+      promptEl.value = "";
+      stagedImages = [];
+      renderStagedImages();
+      appendOptimisticUser(txt, imgs);
+      setStatus("Sending message to llama-server...", "working");
+      const st = await runStream("/api/chat_stream", {prompt: txt, images: imgs}, myOp);
+      if (st && myOp === opId) await handlePostTurn(st, myOp);
+    } else {
+      setStatus(last.role === "assistant" ? "Continuing last LLM message..." : "Generating reply from llama-server...", "working");
+      const st = await runStream("/api/continue_stream", {}, myOp);
+      if (st && myOp === opId) await handlePostTurn(st, myOp);
+    }
+  } catch (e) {
+    if (myOp === opId) { await refresh().catch(() => {}); if (e.name === "AbortError") setStatus("Stopped by user.", ""); else showErr(e.message); }
+  } finally { if (myOp === opId) { setBusy(false); promptEl.focus(); } }
+}
+
+stopBtn.onclick = async () => {
+  opId++; if (abortCtrl) abortCtrl.abort(); setBusy(false); setStatus("Stopping & killing active jobs...", "waiting");
+  const res = await fetch("/api/stop", {method: "POST", headers: {"Content-Type": "application/json", "X-Session-Token": TOKEN}, body: "{}"}).then(r => r.json()).catch(() => null);
+  if (res && res.state) renderState(res.state); else await refresh().catch(() => {});
+  setBusy(false); setStatus("Stopped. Active jobs: 0. Ready.", ""); promptEl.focus();
+};
+
+panicBtn.onclick = async () => {
+  killed = true; opId++; if (abortCtrl) abortCtrl.abort(); setBusy(false); panicBtn.disabled = true;
+  setStatus("PANIC! Killing all processes and shutting down...", "err");
+  let vmInfo = "";
+  try {
+    const res = await fetch("/api/panic", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", "X-Session-Token": TOKEN}, body: "{}"});
+    const data = await res.json().catch(() => ({}));
+    if (data.vm_panicked) vmInfo = " + VM receiver shut down";
+    else if (data.vm_panic_err) vmInfo = ` (VM panic err: ${data.vm_panic_err})`;
+  } catch (_) {}
+  renderJobsPill([]); setStatus(`PANIC COMPLETE: Client shut down${vmInfo}. Safe to close tab.`, "err");
+};
+
+killCmdBtn.onclick = killRunningCmd;
+$("checkJobsBtn").onclick = async () => {
+  if (killed) return;
+  try {
+    const res = await api("/api/jobs", null, "GET"); renderJobsPill(res.jobs);
+    if (!res.jobs.length) { if (!busy) setStatus("Verified: 0 active requests or subprocesses running.", ""); }
+    else setStatus(`Alive: ${res.jobs.length} job (#${res.jobs[0].id}: ${res.jobs[0].stage}, ${res.jobs[0].elapsed_s}s, ${res.jobs[0].bytes} B)`, "working");
+  } catch (e) { showErr("Harness unreachable: " + e.message); }
+};
+$("testRecvBtn").onclick = async () => {
+  if (killed) return;
+  try {
+    await saveQuickSettings(); setStatus(`Testing receiver at ${receiverUrlEl.value}...`, "working");
+    const res = await api("/api/receiver_diag", null, "GET");
+    if (res.mode === "local") setStatus(res.message + " Switch Exec to 'Remote Receiver' to test.", "");
+    else setStatus(`Receiver OK · user=${res.health.user || "unknown"} · workspace=${res.ping.workspace || res.health.workspace || ""} · ${res.ping.encrypted ? `encrypted (${res.key_used})` : "PLAIN FALLBACK"}`, "");
+  } catch (e) { showErr("Receiver check failed: " + e.message); }
+};
+$("diagBtn").onclick = async () => {
+  if (killed) return;
+  await saveQuickSettings(); setStatus(`Checking /health and /v1/models on ${serverUrlEl.value}...`, "working");
+  try { const res = await api("/api/diag", null, "GET"); renderState(res.state); setStatus(`Server OK (${res.ms} ms) · health=${res.health} · ${res.models_count} model(s) listed.`, ""); }
+  catch (e) { showErr("Server check failed: " + e.message); }
+};
+
+async function refresh() { renderState(await api("/api/state", null, "GET")); }
+$("refreshModelsBtn").onclick = () => fetchModels(false);
+promptEl.addEventListener("input", updateSendLabel);
+$("saveQuickBtn").onclick = () => saveQuickSettings().then(s => { renderState(s); setStatus("Settings saved.", ""); }).catch(e => showErr(e.message));
+reasoningEl.onchange = () => saveQuickSettings().then(s => renderState(s)).catch(e => showErr(e.message));
+modelEl.onchange = () => saveQuickSettings().then(s => renderState(s)).catch(e => showErr(e.message));
+sendBtn.onclick = send;
+promptEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("resetBtn").onclick = async () => { if (busy || killed) return; rerollsPanelOpen = false; stagedImages = []; renderStagedImages(); renderState(await api("/api/reset", {})); setBusy(false); promptEl.focus(); };
+
+function populateToolToggles(cfg) {
+  const et = cfg.enabled_tools || {};
+  const listEl = $("toolsToggleList");
+  listEl.innerHTML = "";
+  for (const t of (APP.all_tools || [])) {
+    const lbl = document.createElement("label");
+    lbl.style.cssText = "display:flex;gap:6px;align-items:flex-start;font-size:12px;cursor:pointer";
+    lbl.title = t.description || "";
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.dataset.toolName = t.name;
+    chk.dataset.toolAccess = t.access;
+    chk.checked = t.name === "run_command"
+      ? (et.run_command !== undefined ? !!et.run_command : !!cfg.allow_run_command)
+      : (et[t.name] !== false);
+    const txt = document.createElement("span");
+    txt.innerHTML = `<code>${esc(t.name)}</code> <span class="pill" style="padding:0 5px;font-size:10px">${esc(t.access)}</span>`;
+    lbl.append(chk, txt);
+    listEl.appendChild(lbl);
+  }
+}
+
+$("toolsAllBtn").onclick = () => {
+  $("toolsToggleList").querySelectorAll("input[data-tool-name]").forEach(el => { el.checked = true; });
+};
+$("toolsReadBtn").onclick = () => {
+  $("toolsToggleList").querySelectorAll("input[data-tool-name]").forEach(el => { el.checked = el.dataset.toolAccess === "READ"; });
+};
+$("toolsNoneBtn").onclick = () => {
+  $("toolsToggleList").querySelectorAll("input[data-tool-name]").forEach(el => { el.checked = false; });
+};
+
+$("settingsBtn").onclick = () => {
+  const c = APP.settings;
+  $("sysPrompt").value = c.system_prompt;
+  $("protectedPats").value = (c.protected_patterns || []).join(", ");
+  $("maxReadChars").value = c.max_read_chars || 200000;
+  $("maxCmdChars").value = c.max_cmd_chars ?? 16000;
+  $("cmdTimeout").value = c.cmd_timeout_sec ?? 0;
+  $("connTimeout").value = c.connect_timeout_sec ?? 6;
+  $("tlsTimeout").value = c.tls_timeout_sec ?? 12;
+  $("wdTimeout").value = c.connect_watchdog_sec ?? 12;
+  $("readTimeout").value = c.stream_read_timeout_sec ?? 0;
+  $("yoloMaxSteps").value = c.yolo_max_steps ?? 0;
+  $("testProtOut").textContent = "";
+  populateToolToggles(c);
+  $("autoRead").checked = !!c.auto_read;
+  $("backupWrite").checked = !!c.backup_on_write;
+  $("yoloModeSetting").checked = !!c.yolo_mode;
+  $("saveKey").checked = !!c.save_api_key;
+  $("settingsDlg").showModal();
+};
+$("testProtBtn").onclick = async () => {
+  const out = $("testProtOut");
+  try {
+    const res = await api("/api/test_protected", {workspace: workspaceEl.value, patterns: parsePatterns($("protectedPats").value)});
+    out.textContent = `Parsed ${res.patterns.length} patterns. Blocking ${res.blocked.length} file(s): ` + (res.blocked.slice(0, 12).join(", ") || "none");
+  } catch (e) { out.textContent = "Error: " + e.message; }
+};
+$("saveAllBtn").onclick = async () => {
+  try {
+    const enabledTools = {};
+    $("toolsToggleList").querySelectorAll("input[data-tool-name]").forEach(el => {
+      enabledTools[el.dataset.toolName] = el.checked;
+    });
+    const next = await api("/api/settings", {
+      workspace: workspaceEl.value, exec_mode: execModeEl.value, receiver_url: receiverUrlEl.value,
+      key_path: keyPathEl.value, allow_plain_fallback: allowPlainEl.checked, api_mode: apiModeEl.value,
+      jinja_path: jinjaPathEl.value, bos_token: bosTokenEl.value, eos_token: eosTokenEl.value,
+      server_url: serverUrlEl.value, model: modelEl.value, reasoning_effort: reasoningEl.value,
+      extra_options_json: extraOptEl.value, api_key: $("apiKey").value.trim(), system_prompt: $("sysPrompt").value,
+      max_read_chars: Math.max(1000, Math.floor(Number($("maxReadChars").value) || 200000)),
+      max_cmd_chars: Math.max(0, Math.floor(Number($("maxCmdChars").value) || 0)),
+      cmd_timeout_sec: Math.max(0, Number($("cmdTimeout").value) || 0),
+      connect_timeout_sec: Math.max(0, Number($("connTimeout").value) || 0),
+      tls_timeout_sec: Math.max(0, Number($("tlsTimeout").value) || 0),
+      connect_watchdog_sec: Math.max(0, Number($("wdTimeout").value) || 0),
+      stream_read_timeout_sec: Math.max(0, Number($("readTimeout").value) || 0),
+      yolo_max_steps: Math.max(0, Math.floor(Number($("yoloMaxSteps").value) || 0)),
+      protected_patterns: parsePatterns($("protectedPats").value),
+      enabled_tools: enabledTools,
+      allow_run_command: !!enabledTools.run_command,
+      auto_read: $("autoRead").checked, backup_on_write: $("backupWrite").checked,
+      yolo_mode: $("yoloModeSetting").checked, save_api_key: $("saveKey").checked,
+    });
+    $("apiKey").value = ""; $("settingsDlg").close(); renderState(next); setStatus("Settings saved to llama_settings.json.", "");
+    if (next.settings.yolo_mode || next.settings.auto_read) await maybeAutoRunPending(next);
+  } catch (e) { alert(e.message); }
+};
+$("ctxBtn").onclick = () => {
+  const s = APP;
+  const toolsHtml = s.active_tools.map(t => `<li><b>${esc(t.name)}</b> [${esc(t.access)}] — ${esc(t.description)}</li>`).join("") || "<i>All tools are disabled.</i>";
+  const turnsHtml = s.history.map(m => `<div style="margin-bottom:6px;opacity:${m.in_context ? 1 : 0.55}"><b>#${m.idx} ${esc(m.role)} (${esc(m.kind)})</b>${m.in_context ? " <code>[IN CONTEXT]</code>" : " <code>[EXCLUDED BY SLIDER]</code>"}${m.thought ? " <code>[has reasoning]</code>" : ""}${(m.images && m.images.length) ? ` <code>[${m.images.length} image(s)]</code>` : ""}<pre>${esc(m.text || JSON.stringify(m.calls.length ? m.calls : m.results))}</pre></div>`).join("") || "<i>No conversation turns yet.</i>";
+  const rerollFbHtml = s.reroll_feedback_preview ? `<p><b>Active Reroll Feedback (injected for current turn):</b></p><pre>${esc(s.reroll_feedback_preview)}</pre>` : "";
+  $("ctxBody").innerHTML = `
+    <p><b>API Mode:</b> <code>${esc(s.settings.api_mode)}</code> · <b>Jinja:</b> <code>${esc(s.jinja_info.error ? s.jinja_info.error : s.jinja_info.source)}</code></p>
+    <p><b>Server:</b> <code>${esc(s.settings.server_url)}</code> · <b>Exec:</b> <code>${esc(s.settings.exec_mode)}</code> (${esc(s.settings.receiver_url)}) · <b>Key:</b> <code>${esc(s.receiver_key_resolved)}</code> (${s.receiver_key_found ? "found" : "missing"})</p>
+    <p><b>YOLO Mode:</b> ${s.settings.yolo_mode ? `ON (max_steps=${s.settings.yolo_max_steps || "unlimited"})` : "OFF"}</p>
+    <p><b>Stats:</b> Sending ${s.context_stats.sent_messages} / ${s.context_stats.total_messages} turns · ${s.context_stats.chars} chars · ~${s.context_stats.approx_tokens} / ${s.context_stats.total_approx_tokens} tokens</p>
+    <p><b>Caps &amp; Timeouts (0 = unlimited):</b> read=${s.settings.max_read_chars} chars · cmd_out=${s.settings.max_cmd_chars} chars · cmd_to=${s.settings.cmd_timeout_sec}s · tcp=${s.settings.connect_timeout_sec}s · tls=${s.settings.tls_timeout_sec}s · watchdog=${s.settings.connect_watchdog_sec}s · stream_read=${s.settings.stream_read_timeout_sec}s</p>
+    <p><b>Extra Options (JSON):</b></p><pre>${esc(s.settings.extra_options_json || "{}")}</pre>
+    <p><b>Active Tools (${s.active_tools.length} / ${(s.all_tools || []).length}):</b></p><ul>${toolsHtml}</ul>
+    <p><b>Protected Patterns (${(s.settings.protected_patterns||[]).length}):</b><br><code>${esc((s.settings.protected_patterns||[]).join(" | "))}</code></p>
+    <p><b>System Prompt:</b></p><pre>${esc(s.settings.system_prompt)}</pre>
+    ${rerollFbHtml}
+    <p><b>Conversation History:</b></p>${turnsHtml}`;
+  $("ctxDlg").showModal();
+};
+(async () => { await refresh(); fetchModels(true); })();
+</script>
+</body>
+</html>
